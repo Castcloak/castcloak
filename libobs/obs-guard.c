@@ -627,8 +627,10 @@ gs_texture_t *obs_guard_filter(struct obs_guard **p_guard, gs_texture_t *canvas,
 		return guard->showing_shield ? guard->shield : guard->shown;
 
 	/* outputs were stopped in between, so what is held belongs to an earlier session */
-	if (guard->last_ts && now - guard->last_ts > GAP_NS)
+	if (guard->last_ts && now - guard->last_ts > GAP_NS) {
 		drop_held_frames(guard);
+		guard->scan_ts = now; /* nobody collected its answer meanwhile, so the scanner is not stuck */
+	}
 	guard->last_ts = now;
 
 	const long epoch = os_atomic_load_long(&acknowledge_epoch);
