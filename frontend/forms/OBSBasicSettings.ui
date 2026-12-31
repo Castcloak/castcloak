@@ -214,6 +214,34 @@
                  <number>0</number>
                 </property>
                 <item>
+                 <widget class="QGroupBox" name="broadcastGuardGroup">
+                  <property name="title">
+                   <string>BroadcastGuard.Settings</string>
+                  </property>
+                  <layout class="QFormLayout" name="broadcastGuardLayout">
+                   <property name="fieldGrowthPolicy">
+                    <enum>QFormLayout::FieldGrowthPolicy::AllNonFixedFieldsGrow</enum>
+                   </property>
+                   <property name="labelAlignment">
+                    <set>Qt::AlignmentFlag::AlignRight|Qt::AlignmentFlag::AlignTrailing|Qt::AlignmentFlag::AlignVCenter</set>
+                   </property>
+                   <item row="0" column="0">
+                    <widget class="QLabel" name="guardSceneLabel">
+                     <property name="text">
+                      <string>BroadcastGuard.Settings.Scene</string>
+                     </property>
+                     <property name="buddy">
+                      <cstring>guardScene</cstring>
+                     </property>
+                    </widget>
+                   </item>
+                   <item row="0" column="1">
+                    <widget class="QComboBox" name="guardScene"/>
+                   </item>
+                  </layout>
+                 </widget>
+                </item>
+                <item>
                  <widget class="QGroupBox" name="groupBox_15">
                   <property name="title">
                    <string>Basic.Settings.General</string>

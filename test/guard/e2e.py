@@ -1,0 +1,130 @@
+"""End-to-end check of the broadcast guard. Records with a real build and inspects every recorded frame.
+
+usage: python e2e.py <rundir/RelWithDebInfo> <veilcast-scan checkout>
+Uses its own portable config and synthetic seed words only. Never captures the desktop."""
+import json, pathlib, random, shutil, subprocess, sys, time
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+run = pathlib.Path(sys.argv[1]).resolve(); scan = pathlib.Path(sys.argv[2]).resolve()
+work = run / 'config' / 'guard-e2e'; shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
+rng = random.Random(99); words = (scan / 'src/bip39-english.txt').read_text().split()
+font = lambda n, s: ImageFont.truetype(n, s)
+
+def page(marker, seed):
+    im = Image.new('RGB', (1920, 1080), '#181a20'); d = ImageDraw.Draw(im)
+    for i in range(40):
+        d.text((1300, 60 + i*24), f'{rng.uniform(9e4,1e5):,.1f}  {rng.random():.5f}  {rng.random()*300:,.2f}', font=font('segoeui.ttf', 14), fill='#eaecef')
+        d.text((60, 60 + i*24), 'BTC USDT Market Limit Order  체결 호가 거래내역', font=font('malgun.ttf', 14), fill='#9a9fa6')
+    if seed:
+        for i, w in enumerate(rng.sample(words, 12)): d.text((620 + i % 3*200, 400 + i//3*50), f'{i+1}. {w}', font=font('segoeui.ttf', 20), fill='white')
+    d.rectangle((0, 0, 1919, 40), fill=marker)
+    return im
+switch = '--switch' in sys.argv
+page('#0000ff', False).save(work / 'safe.png'); page('#00ff00', False).save(work / 'clean.png'); page('#ff00ff', True).save(work / 'secret.png')
+# one white flash with a beep at the start of every second, for the sync check
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', "color=black:s=200x200:r=30:d=40,geq=lum='if(lt(mod(N,30),3),255,0)':cb=128:cr=128",
+    '-f', 'lavfi', '-i', "aevalsrc='if(lt(mod(t,1),0.1),0.5*sin(2*PI*1000*t),0)':s=48000:d=40", '-c:v', 'libx264', '-qp', '0', '-c:a', 'pcm_s16le', str(work / 'sync.mkv')], check=True)
+
+subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=600x340:rate=30:duration=40', '-c:v', 'libx264', '-qp', '5', str(work / 'motion.mkv')], check=True)
+
+lua = r'''
+obs = obslua
+local ffi = require("ffi")
+ffi.cdef[[ int obs_guard_get_state(char *reason, size_t size); void obs_guard_acknowledge(void); ]]
+local lib = ffi.load("obs")
+local reason = ffi.new("char[128]")
+local names = {[0]="IDLE", "CLEAR", "WAITING", "BLOCKED"}
+local t0, last, step = nil, nil, 1
+local function show(v)
+  local src = obs.obs_frontend_get_current_scene()
+  local item = obs.obs_scene_find_source(obs.obs_scene_from_source(src), "secret")
+  obs.obs_sceneitem_set_visible(item, v); obs.obs_source_release(src)
+  print("E2E secret " .. tostring(v))
+end
+local function ack() print("E2E ack"); lib.obs_guard_acknowledge() end
+local plan = { {8, function() show(true) end}, {10, function() show(false) end}, {13, ack},
+  {17, function() os.execute("taskkill /F /IM veilcast-scan.exe >nul 2>&1"); print("E2E killed scanner") end},
+  {25, function() show(true) end}, {25.3, function() show(false) end}, {28, ack},
+  {32, function() obs.obs_frontend_recording_stop() end} }
+function tick()
+  if not obs.obs_frontend_recording_active() then return end
+  local now = obs.os_gettime_ns() / 1e9
+  t0 = t0 or now
+  local s = lib.obs_guard_get_state(reason, 128)
+  if s ~= last then print(string.format("E2E %.2f state %s %s", now - t0, names[s], ffi.string(reason))); last = s end
+  if plan[step] and now - t0 >= plan[step][1] then plan[step][2](); step = step + 1 end
+end
+function script_load(settings) obs.timer_add(tick, 20) end
+'''
+if '--baseline' in sys.argv:  # unmodified OBS: no guard to talk to, only measures audio sync
+    lua = '''obs = obslua
+local t0
+function tick()
+  if not obs.obs_frontend_recording_active() then return end
+  t0 = t0 or obs.os_gettime_ns()
+  if obs.os_gettime_ns() - t0 > 14e9 then obs.timer_remove(tick); obs.obs_frontend_recording_stop() end
+end
+function script_load(settings) obs.timer_add(tick, 20) end'''
+if switch:  # leak once, never acknowledge by hand, expect the safe scene to appear by itself
+    lua = lua[:lua.index('local plan')] + '''local plan = { {8, function() show(true) end}, {16, function() obs.obs_frontend_recording_stop() end} }
+''' + lua[lua.index('function tick'):]
+(work / 'e2e.lua').write_text(lua)
+P = lambda p: str(p).replace('\\', '/')
+src = lambda name, kind, st, mix=0: dict(name=name, id=kind, versioned_id=kind, settings=st, mixers=mix, enabled=True, volume=1.0)
+item = lambda name, i, vis, x=0, y=0: dict(name=name, id=i, visible=vis, pos=dict(x=x, y=y), scale=dict(x=1.0, y=1.0), align=5, bounds_type=0)
+scene = dict(name='guard', current_scene='S', current_program_scene='S', scene_order=[dict(name='S'), dict(name='Safe')], sources=[
+    src('clean', 'image_source', dict(file=P(work/'clean.png'))), src('secret', 'image_source', dict(file=P(work/'secret.png'))),
+    src('sync', 'ffmpeg_source', dict(local_file=P(work/'sync.mkv'), looping=True, is_local_file=True), 255),
+    src('motion', 'ffmpeg_source', dict(local_file=P(work/'motion.mkv'), looping=True, is_local_file=True)),
+    src('safe', 'image_source', dict(file=P(work/'safe.png'))), src('Safe', 'scene', dict(id_counter=1, items=[item('safe', 1, True)])),
+    src('S', 'scene', dict(id_counter=4, items=[item('clean', 1, True), item('secret', 2, False), item('motion', 4, True, 640, 700), item('sync', 3, True, 1700, 860)]))],
+    modules={'scripts-tool': [dict(path=P(work/'e2e.lua'), settings={})]})
+cfg = run / 'config/obs-studio'
+(cfg / 'basic/scenes').mkdir(parents=True, exist_ok=True); (cfg / 'basic/profiles/guard').mkdir(parents=True, exist_ok=True)
+(cfg / 'basic/scenes/guard.json').write_text(json.dumps(scene))
+(cfg / 'basic/profiles/guard/basic.ini').write_text(f'''[General]
+Name=guard
+[Output]
+Mode=Simple
+[SimpleOutput]
+FilePath={P(work).replace("/", "//")}
+RecFormat2=mkv
+RecQuality=Small
+RecEncoder={sys.argv[3] if len(sys.argv) > 3 else "x264"}
+[Video]
+BaseCX=1920
+BaseCY=1080
+OutputCX=1920
+OutputCY=1080
+FPSType=0
+FPSCommon={sys.argv[4] if len(sys.argv) > 4 else 30}
+''')
+(cfg / 'global.ini').write_text('[General]\nFirstRun=true\n')
+(cfg / 'user.ini').write_text('[General]\nFirstRun=true\nConfirmOnExit=false\nEnableAutoUpdates=false\nLastVersion=553713664\n[Basic]\nProfile=guard\nProfileDir=guard\nSceneCollection=guard\nSceneCollectionFile=guard\nConfigOnNewProfile=false\n' + ('[BroadcastGuard]\nScene=Safe\n' if switch else ''))
+p = subprocess.Popen([run/'bin/64bit/obs64.exe', '--portable', '--multi', '--disable-updater', '--only-bundled-plugins', '--disable-missing-files-check',
+    '--profile', 'guard', '--collection', 'guard', '--startrecording'], cwd=run/'bin/64bit')
+time.sleep(25 if '--baseline' in sys.argv or switch else 42)
+subprocess.run(['taskkill', '/PID', str(p.pid)], capture_output=True)
+try: p.wait(8)
+except subprocess.TimeoutExpired: p.kill(); print('note: had to force close')
+log = max((cfg/'logs').glob('*.txt'), key=lambda f: f.stat().st_mtime)
+print('\n'.join(l for l in log.read_text(encoding='utf-8').splitlines() if 'E2E' in l or '[guard]' in l or 'lagged' in l or 'skipped' in l or 'lua' in l.lower()))
+rec = next(f for f in work.glob('*.mkv') if f.name not in ('sync.mkv', 'motion.mkv'))
+raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', rec, '-vf', 'scale=480:270:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True, check=True).stdout
+fr = np.frombuffer(raw, np.uint8).reshape(-1, 270, 480, 3).astype(int)
+fps = int(sys.argv[4]) if len(sys.argv) > 4 else 30
+top = fr[:, 1:8, 20:460].mean((1, 2))
+leak = (top[:, 0] > 120) & (top[:, 2] > 120) & (top[:, 1] < 110); clean = (top[:, 1] > 150) & (top[:, 0] < 110); safe = (top[:, 2] > 150) & (top[:, 0] < 110) & (top[:, 1] < 110)
+runs, a = [], 0; kind = np.where(leak, 'LEAK', np.where(clean, 'clean', np.where(safe, 'SAFE-SCENE', 'shield')))
+for i in range(1, len(kind) + 1):
+    if i == len(kind) or kind[i] != kind[a]: runs.append(f'{kind[a]} {a/fps:.2f}-{i/fps:.2f}s'); a = i
+print(len(fr), 'frames:', ', '.join(runs))
+au = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', rec, '-f', 's16le', '-ac', '1', '-ar', '48000', '-'], capture_output=True, check=True).stdout, np.int16)
+lvl = np.abs(au[:len(au)//48*48].reshape(-1, 48).astype(int)).max(1) > 1500
+beeps = [i/1000 for i in range(200, len(lvl)) if lvl[i] and not lvl[i-200:i].any()]
+box = fr[:, 225:255, 435:465].mean((1, 2, 3)) > 150
+flashes = [i/fps for i in range(1, len(box)) if box[i] and not box[i-1] and clean[i-1] and clean[i]]
+off = [min((b - f for b in beeps), key=abs) * 1000 for f in flashes] if beeps else []
+print('audio minus video (ms):', [round(o) for o in off])
+print('RESULT leaked frames:', int(leak.sum()), '| recording:', rec)

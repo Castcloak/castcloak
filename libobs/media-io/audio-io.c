@@ -77,6 +77,11 @@ struct audio_output {
 	void *input_param;
 	pthread_mutex_t input_mutex;
 	struct audio_mix mixes[MAX_AUDIO_MIXES];
+
+	/* ring of mixed blocks, laid out as [block][mix][plane][frame], guarded by input_mutex */
+	float *delay_ring;
+	size_t delay_blocks;
+	size_t delay_pos;
 };
 
 /* ------------------------------------------------------------------------- */
@@ -157,6 +162,46 @@ static inline void clamp_audio_output(struct audio_output *audio, size_t bytes)
 	}
 }
 
+/* Swaps every mix with the block that was mixed delay_blocks ago. Timestamps stay as they are,
+ * which matches video, where an older picture goes out under the current timestamp. */
+static void delay_audio_output(struct audio_output *audio)
+{
+	pthread_mutex_lock(&audio->input_mutex);
+	if (audio->delay_ring) {
+		const size_t frames = AUDIO_OUTPUT_FRAMES;
+		float *slot = audio->delay_ring + audio->delay_pos * MAX_AUDIO_MIXES * MAX_AUDIO_CHANNELS * frames;
+		for (size_t mix_idx = 0; mix_idx < MAX_AUDIO_MIXES; mix_idx++) {
+			for (size_t plane = 0; plane < audio->planes; plane++) {
+				float *now = audio->mixes[mix_idx].buffer[plane];
+				float *held = slot + (mix_idx * MAX_AUDIO_CHANNELS + plane) * frames;
+				for (size_t i = 0; i < frames; i++) {
+					float sample = now[i];
+					now[i] = held[i];
+					held[i] = sample;
+				}
+			}
+		}
+		audio->delay_pos = (audio->delay_pos + 1) % audio->delay_blocks;
+	}
+	pthread_mutex_unlock(&audio->input_mutex);
+}
+
+void audio_output_set_delay(audio_t *audio, uint64_t delay_ns)
+{
+	const uint64_t block_ns = audio_frames_to_ns(audio->info.samples_per_sec, AUDIO_OUTPUT_FRAMES);
+	const size_t blocks = (size_t)((delay_ns + block_ns / 2) / block_ns);
+	const size_t block_floats = MAX_AUDIO_MIXES * MAX_AUDIO_CHANNELS * AUDIO_OUTPUT_FRAMES;
+	float *ring = blocks ? bzalloc(blocks * block_floats * sizeof(float)) : NULL;
+
+	pthread_mutex_lock(&audio->input_mutex);
+	float *old = audio->delay_ring;
+	audio->delay_ring = ring;
+	audio->delay_blocks = blocks;
+	audio->delay_pos = 0;
+	pthread_mutex_unlock(&audio->input_mutex);
+	bfree(old);
+}
+
 static void input_and_output(struct audio_output *audio, uint64_t audio_time, uint64_t prev_time)
 {
 	size_t bytes = AUDIO_OUTPUT_FRAMES * audio->block_size;
@@ -193,6 +238,8 @@ static void input_and_output(struct audio_output *audio, uint64_t audio_time, ui
 	success = audio->input_cb(audio->input_param, prev_time, audio_time, &new_ts, active_mixes, data);
 	if (!success)
 		return;
+
+	delay_audio_output(audio);
 
 	/* clamps audio data to -1.0..1.0 */
 	clamp_audio_output(audio, bytes);
@@ -411,6 +458,7 @@ void audio_output_close(audio_t *audio)
 
 		da_free(mix->inputs);
 	}
+	bfree(audio->delay_ring);
 	bfree(audio);
 }
 

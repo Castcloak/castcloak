@@ -76,7 +76,10 @@ target_sources(
     obs-source.c
     obs-source.h
     obs-video-gpu-encode.c
+    obs-guard.c
+    obs-guard.h
     obs-video.c
+    veil-guard-protocol.h
     obs-view.c
     obs.c
     obs.h

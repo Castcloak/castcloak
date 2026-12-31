@@ -18,6 +18,8 @@
 ******************************************************************************/
 
 #include "OBSBasic.hpp"
+
+#include <utility/BroadcastGuardNotifier.hpp>
 #include "ui-config.h"
 
 #include "ColorSelect.hpp"
@@ -874,6 +876,8 @@ static inline void LogEncoders()
 void OBSBasic::OBSInit()
 {
 	ProfileScope("OBSBasic::OBSInit");
+
+	new BroadcastGuardNotifier(this);
 
 	if (!InitBasicConfig()) {
 		throw "Failed to load basic.ini";

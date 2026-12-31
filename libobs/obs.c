@@ -23,6 +23,7 @@
 
 #include "obs.h"
 #include "obs-internal.h"
+#include "obs-guard.h"
 
 struct obs_core *obs = NULL;
 
@@ -779,6 +780,9 @@ static void obs_free_render_textures(struct obs_core_video_mix *video)
 #endif
 	}
 
+	obs_guard_free(video->guard);
+	video->guard = NULL;
+
 	gs_texture_destroy(video->render_texture);
 
 	for (size_t c = 0; c < NUM_CHANNELS; c++) {
@@ -927,9 +931,10 @@ static bool obs_init_audio(struct audio_output_info *ai)
 	signal_handler_connect(obs->signals, "deduplication_changed", apply_monitoring_deduplication, NULL);
 
 	errorcode = audio_output_open(&audio->audio, ai);
-	if (errorcode == AUDIO_OUTPUT_SUCCESS)
+	if (errorcode == AUDIO_OUTPUT_SUCCESS) {
+		audio_output_set_delay(audio->audio, OBS_GUARD_DELAY_NS);
 		return true;
-	else if (errorcode == AUDIO_OUTPUT_INVALIDPARAM)
+	} else if (errorcode == AUDIO_OUTPUT_INVALIDPARAM)
 		blog(LOG_ERROR, "Invalid audio parameters specified");
 	else
 		blog(LOG_ERROR, "Could not open audio output");

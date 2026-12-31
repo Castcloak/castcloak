@@ -457,6 +457,19 @@ EXPORT profiler_name_store_t *obs_get_profiler_name_store(void);
  */
 EXPORT int obs_reset_video(struct obs_video_info *ovi);
 
+enum obs_guard_state {
+	OBS_GUARD_IDLE,    /* nothing is being sent or recorded */
+	OBS_GUARD_CLEAR,   /* checked frames are going out */
+	OBS_GUARD_WAITING, /* shield is up until a scan finishes */
+	OBS_GUARD_BLOCKED, /* shield is up until obs_guard_acknowledge() */
+};
+
+/** Gets the state of the broadcast guard. `reason` receives the matched rule when blocked. */
+EXPORT enum obs_guard_state obs_guard_get_state(char *reason, size_t size);
+
+/** Lifts a block. Only frames rendered after this call can go out, and only once they pass the scan. */
+EXPORT void obs_guard_acknowledge(void);
+
 /**
  * Sets base audio output format/channels/samples/etc
  *

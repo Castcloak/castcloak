@@ -368,6 +368,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	HookWidget(ui->keepRecordStreamStops,CHECK_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->replayWhileStreaming, CHECK_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->keepReplayStreamStops,CHECK_CHANGED,  GENERAL_CHANGED);
+	HookWidget(ui->guardScene,           COMBO_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->systemTrayEnabled,    CHECK_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->systemTrayWhenStarted,CHECK_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->systemTrayAlways,     CHECK_CHANGED,  GENERAL_CHANGED);
@@ -1278,6 +1279,14 @@ void OBSBasicSettings::LoadGeneralSettings()
 	loading = true;
 
 	LoadLanguageList();
+
+	ui->guardScene->clear();
+	ui->guardScene->addItem(QTStr("BroadcastGuard.Settings.ShieldOnly"), QString());
+	BPtr<char *> sceneNames = obs_frontend_get_scene_names();
+	for (char **name = sceneNames; name && *name; name++)
+		ui->guardScene->addItem(QT_UTF8(*name), QT_UTF8(*name));
+	const char *guardScene = config_get_string(App()->GetUserConfig(), "BroadcastGuard", "Scene");
+	ui->guardScene->setCurrentIndex(std::max(0, ui->guardScene->findData(QT_UTF8(guardScene ? guardScene : ""))));
 
 #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
 	bool enableAutoUpdates = config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates");
@@ -3033,6 +3042,11 @@ void OBSBasicSettings::SaveGeneralSettings()
 	int languageIndex = ui->language->currentIndex();
 	QVariant langData = ui->language->itemData(languageIndex);
 	string language = langData.toString().toStdString();
+
+	if (WidgetChanged(ui->guardScene)) {
+		config_set_string(App()->GetUserConfig(), "BroadcastGuard", "Scene",
+				  QT_TO_UTF8(ui->guardScene->currentData().toString()));
+	}
 
 	if (WidgetChanged(ui->language)) {
 		config_set_string(App()->GetUserConfig(), "General", "Language", language.c_str());

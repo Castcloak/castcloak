@@ -209,6 +209,9 @@ static inline uint64_t ns_to_audio_frames(size_t sample_rate, uint64_t frames)
 EXPORT int audio_output_open(audio_t **audio, struct audio_output_info *info);
 EXPORT void audio_output_close(audio_t *audio);
 
+/** Delays all mixed output. Expects planar float, the only format libobs mixes in. */
+EXPORT void audio_output_set_delay(audio_t *audio, uint64_t delay_ns);
+
 typedef void (*audio_output_callback_t)(void *param, size_t mix_idx, struct audio_data *data);
 
 EXPORT bool audio_output_connect(audio_t *video, size_t mix_idx, const struct audio_convert_info *conversion,

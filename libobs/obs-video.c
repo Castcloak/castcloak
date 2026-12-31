@@ -20,6 +20,7 @@
 
 #include "obs.h"
 #include "obs-internal.h"
+#include "obs-guard.h"
 #include "graphics/vec4.h"
 #include "media-io/format-conversion.h"
 #include "media-io/video-frame.h"
@@ -555,6 +556,11 @@ static inline void render_video(struct obs_core_video_mix *video, bool raw_activ
 		size_t channel_count = NUM_CHANNELS;
 		gs_texture_t *output_texture = render_output_texture(video);
 
+		output_texture = obs_guard_filter(&video->guard, video->render_texture, output_texture,
+						  obs->video.video_time, obs->video.video_frame_interval_ns);
+		if (!output_texture)
+			goto finish;
+
 		if (gpu_active) {
 			convert_textures = video->convert_textures_encode;
 #ifdef _WIN32
@@ -577,6 +583,7 @@ static inline void render_video(struct obs_core_video_mix *video, bool raw_activ
 		}
 	}
 
+finish:
 	gs_set_render_target(NULL, NULL);
 	gs_enable_blending(true);
 

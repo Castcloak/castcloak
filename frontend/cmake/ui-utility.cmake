@@ -52,6 +52,8 @@ target_sources(
     utility/ResizeSignaler.hpp
     utility/SceneRenameDelegate.cpp
     utility/SceneRenameDelegate.hpp
+    utility/BroadcastGuardNotifier.cpp
+    utility/BroadcastGuardNotifier.hpp
     utility/ScreenshotObj.cpp
     utility/ScreenshotObj.hpp
     utility/SettingsEventFilter.hpp
