@@ -58,7 +58,7 @@ QString Fetch(QThread *thread, const QByteArray &url, Sink sink)
 	char error[CURL_ERROR_SIZE] = "";
 	curl_easy_setopt(curl.get(), CURLOPT_URL, url.constData());
 	curl_easy_setopt(curl.get(), CURLOPT_PROTOCOLS_STR, "https,http");
-	curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "Veilcast/" VEILCAST_VERSION);
+	curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "Castcloak/" CASTCLOAK_VERSION);
 	curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(curl.get(), CURLOPT_FAILONERROR, 1L);
 	curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 10L);
@@ -83,7 +83,7 @@ QString Fetch(QThread *thread, const QByteArray &url, Sink sink)
 
 void UpdateCheckThread::run()
 {
-	const QByteArray address = qEnvironmentVariable("VEILCAST_UPDATE_URL", VEILCAST_UPDATE_URL).toUtf8();
+	const QByteArray address = qEnvironmentVariable("CASTCLOAK_UPDATE_URL", CASTCLOAK_UPDATE_URL).toUtf8();
 	QByteArray body;
 	const QString error = Fetch(this, address, [&body](const char *data, size_t size) {
 		body.append(data, (qsizetype)size);
@@ -109,7 +109,7 @@ void UpdateCheckThread::run()
 	const QJsonObject list = QJsonDocument::fromJson(payload).object();
 	UpdateInfo info;
 	info.build = list["build"].toInt();
-	if (info.build <= VEILCAST_BUILD) {
+	if (info.build <= CASTCLOAK_BUILD) {
 		blog(LOG_INFO, "Update check: this is the newest version");
 		emit Result({}, {});
 		return;

@@ -21,7 +21,7 @@
 static QByteArray Protect(const QByteArray &plain)
 {
 	DATA_BLOB in{(DWORD)plain.size(), (BYTE *)plain.data()}, out{};
-	if (!CryptProtectData(&in, L"Veilcast stream key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
+	if (!CryptProtectData(&in, L"Castcloak stream key", nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
 		return {};
 	QByteArray result = QByteArray((const char *)out.pbData, out.cbData).toBase64();
 	LocalFree(out.pbData);

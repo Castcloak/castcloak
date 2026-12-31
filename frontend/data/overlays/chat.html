@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Veilcast chat overlay</title>
+<title>Castcloak chat overlay</title>
 <link rel="stylesheet" href="overlay.css">
 <style>
 body { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 8px; }
@@ -12,7 +12,7 @@ b { margin-right: 10px; }
 // Messages come from the chat panel of the app, which has already removed likely scams.
 // New lines appear together, not one by one: text that keeps changing cannot be checked in time and makes the stream stutter.
 const waiting = [];
-window.addEventListener('veilcastChat', event => { waiting.push(event.detail); if (waiting.length > 14) waiting.shift(); });
+window.addEventListener('castcloakChat', event => { waiting.push(event.detail); if (waiting.length > 14) waiting.shift(); });
 setInterval(() => {
   for (const m of waiting.splice(0)) {
     const line = document.createElement('p');

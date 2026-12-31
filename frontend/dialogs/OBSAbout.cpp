@@ -28,7 +28,7 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
 		bitness = " (64 bit)";
 	}
 
-	ui->version->setText(QStringLiteral(VEILCAST_VERSION " (OBS Studio %1)").arg(obs_get_version_string()) + bitness);
+	ui->version->setText(QStringLiteral(CASTCLOAK_VERSION " (OBS Studio %1)").arg(obs_get_version_string()) + bitness);
 
 	ui->contribute->setText(QTStr("About.Contribute"));
 

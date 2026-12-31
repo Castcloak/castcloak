@@ -79,7 +79,7 @@ target_sources(
     obs-guard.c
     obs-guard.h
     obs-video.c
-    veil-guard-protocol.h
+    cloak-guard-protocol.h
     obs-view.c
     obs.c
     obs.h

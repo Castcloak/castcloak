@@ -70,9 +70,9 @@ include(cmake/feature-whatsnew.cmake)
 include(cmake/feature-idian-playground.cmake)
 
 # Raise the build number with every release: the updater compares only this number.
-set(VEILCAST_VERSION "0.1.0-beta2")
-set(VEILCAST_BUILD 2)
-set(VEILCAST_SITE "https://veilcast.github.io")
+set(CASTCLOAK_VERSION "0.1.0-beta1")
+set(CASTCLOAK_BUILD 1)
+set(CASTCLOAK_SITE "https://castcloak.github.io")
 
 configure_file(cmake/templates/ui-config.h.in ui-config.h)
 

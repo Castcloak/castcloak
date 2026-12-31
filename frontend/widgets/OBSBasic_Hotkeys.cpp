@@ -161,22 +161,22 @@ void OBSBasic::CreateHotkeys()
 	LoadHotkey(forceStreamingStopHotkey, "OBSBasic.ForceStopStreaming");
 
 	hideNowHotkey = obs_hotkey_register_frontend(
-		"Veilcast.HideNow", Str("BroadcastGuard.HideNow"),
+		"Castcloak.HideNow", Str("BroadcastGuard.HideNow"),
 		[](void *, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
 			if (pressed)
 				obs_guard_block();
 		},
 		nullptr);
-	LoadHotkey(hideNowHotkey, "Veilcast.HideNow");
+	LoadHotkey(hideNowHotkey, "Castcloak.HideNow");
 
 	highlightHotkey = obs_hotkey_register_frontend(
-		"Veilcast.MarkHighlight", Str("Crypto.Highlight"),
+		"Castcloak.MarkHighlight", Str("Crypto.Highlight"),
 		[](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
 			if (pressed)
 				QMetaObject::invokeMethod(static_cast<OBSBasic *>(data), &OBSBasic::MarkHighlight);
 		},
 		this);
-	LoadHotkey(highlightHotkey, "Veilcast.MarkHighlight");
+	LoadHotkey(highlightHotkey, "Castcloak.MarkHighlight");
 
 	recordingHotkeys = obs_hotkey_pair_register_frontend(
 		"OBSBasic.StartRecording", Str("Basic.Main.StartRecording"), "OBSBasic.StopRecording",

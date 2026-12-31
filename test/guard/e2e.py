@@ -1,6 +1,6 @@
 """End-to-end check of the broadcast guard. Records with a real build and inspects every recorded frame.
 
-usage: python e2e.py <rundir/RelWithDebInfo> <veilcast-scan checkout>
+usage: python e2e.py <rundir/RelWithDebInfo> <castcloak-scan checkout>
 Uses its own portable config and synthetic seed words only. Never captures the desktop."""
 import os, json, pathlib, random, shutil, subprocess, sys, time
 import numpy as np
@@ -44,7 +44,7 @@ local function show(v)
 end
 local function ack() print("E2E ack"); lib.obs_guard_acknowledge() end
 local plan = { {8, function() show(true) end}, {10, function() show(false) end}, {13, ack},
-  {17, function() os.execute("taskkill /F /IM veilcast-scan.exe >nul 2>&1"); print("E2E killed scanner") end},
+  {17, function() os.execute("taskkill /F /IM castcloak-scan.exe >nul 2>&1"); print("E2E killed scanner") end},
   {25, function() show(true) end}, {25.3, function() show(false) end}, {28, ack},
   {32, function() obs.obs_frontend_recording_stop() end} }
 function tick()
@@ -103,7 +103,7 @@ scene = dict(name='guard', current_scene='S', current_program_scene='S', scene_o
     src('safe', 'image_source', dict(file=P(work/'safe.png'))), src('Safe', 'scene', dict(id_counter=1, items=[item('safe', 1, True)])),
     src('S', 'scene', dict(id_counter=5, items=[item('clean', 1, True), item('secret', 2, False), item('motion', 4, True, 640, 700), item('sync', 3, True, 1700, 860), item('sync', 5, True, 900, 100)]))],
     modules={'scripts-tool': [dict(path=P(work/'e2e.lua'), settings={})]})
-cfg = run / ('config/obs-studio' if '--baseline' in sys.argv else 'config/veilcast')
+cfg = run / ('config/obs-studio' if '--baseline' in sys.argv else 'config/castcloak')
 (cfg / 'basic/scenes').mkdir(parents=True, exist_ok=True); (cfg / 'basic/profiles/guard').mkdir(parents=True, exist_ok=True)
 (cfg / 'basic/scenes/guard.json').write_text(json.dumps(scene))
 (cfg / 'basic/profiles/guard/basic.ini').write_text(f'''[General]
@@ -131,7 +131,7 @@ if stream:
     (cfg / 'basic/profiles/guard/service.json').write_text(json.dumps(svc))
     ini = cfg / 'basic/profiles/guard/basic.ini'
     ini.write_text(ini.read_text().replace('[SimpleOutput]', 'Reconnect=true\nRetryDelay=2\nMaxRetries=25\n[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3])
-        + '\n[Hotkeys]\nVeilcast.HideNow={"bindings":[{"key":"OBS_KEY_F9"}]}\n')
+        + '\n[Hotkeys]\nCastcloak.HideNow={"bindings":[{"key":"OBS_KEY_F9"}]}\n')
     # simulcast: one more server that works, one that does not exist, and one that gets the vertical picture
     import base64, ctypes, ctypes.wintypes as wt
     class Blob(ctypes.Structure): _fields_ = [('n', wt.DWORD), ('p', ctypes.POINTER(ctypes.c_char))]
@@ -179,7 +179,7 @@ if stream:
 live = '--live' in sys.argv
 if live:  # real server from the environment, recorded locally at the same time; use a key that is not shown to viewers
     service = cfg / 'basic/profiles/guard/service.json'
-    service.write_text(json.dumps(dict(type='rtmp_custom', settings=dict(server=os.environ['VEIL_SERVER'], key=os.environ['VEIL_KEY'], use_auth=False))))
+    service.write_text(json.dumps(dict(type='rtmp_custom', settings=dict(server=os.environ['CLOAK_SERVER'], key=os.environ['CLOAK_KEY'], use_auth=False))))
     ini = cfg / 'basic/profiles/guard/basic.ini'
     ini.write_text(ini.read_text().replace('[SimpleOutput]', '[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3]))
 p = subprocess.Popen([run/'bin/64bit/obs64.exe', '--portable', '--multi', '--disable-updater', '--only-bundled-plugins', '--disable-missing-files-check',

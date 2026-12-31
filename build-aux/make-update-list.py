@@ -1,4 +1,4 @@
-"""Makes the signed update list that installed copies of Veilcast read.
+"""Makes the signed update list that installed copies of Castcloak read.
 
 usage: make-update-list.py <setup.exe> <download url> <notes.json> <private key> <update.json>
 notes.json: {"en-US": "...", "ko-KR": "..."}
@@ -11,8 +11,8 @@ root = pathlib.Path(__file__).parents[1]
 cmake = (root / "frontend/CMakeLists.txt").read_text()
 data = pathlib.Path(setup).read_bytes()
 payload = json.dumps({
-    "build": int(re.search(r"VEILCAST_BUILD (\d+)", cmake)[1]),
-    "version": re.search(r'VEILCAST_VERSION "(.+?)"', cmake)[1],
+    "build": int(re.search(r"CASTCLOAK_BUILD (\d+)", cmake)[1]),
+    "version": re.search(r'CASTCLOAK_VERSION "(.+?)"', cmake)[1],
     "url": url,
     "sha256": hashlib.sha256(data).hexdigest(),
     "size": len(data),

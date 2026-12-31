@@ -32,7 +32,7 @@
 
 // MARK: Constant Expressions
 
-constexpr std::string_view OBSProfilePath = "/veilcast/basic/profiles/";
+constexpr std::string_view OBSProfilePath = "/castcloak/basic/profiles/";
 constexpr std::string_view OBSProfileSettingsFile = "basic.ini";
 
 // MARK: Forward Declarations

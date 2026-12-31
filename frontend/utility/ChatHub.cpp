@@ -25,7 +25,7 @@
 using nlohmann::json;
 
 namespace {
-constexpr const char *UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Veilcast";
+constexpr const char *UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Castcloak";
 
 /* Services change their data without notice, so a missing or odd field is an empty string and never an error. */
 std::string Text(const json &object, const char *key)

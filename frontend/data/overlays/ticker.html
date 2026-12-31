@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Veilcast price ticker</title>
+<title>Castcloak price ticker</title>
 <link rel="stylesheet" href="overlay.css">
 <style>
 body { display: flex; align-items: stretch; background: var(--surface); border-top: 2px solid var(--line); }
@@ -58,7 +58,7 @@ function connect() {
   const socket = new WebSocket(market === 'upbit' ? 'wss://api.upbit.com/websocket/v1'
     : 'wss://data-stream.binance.vision/stream?streams=' + coins.map(c => c.toLowerCase() + 'usdt@miniTicker').join('/'));
   socket.onopen = () => {
-    if (market === 'upbit') socket.send(JSON.stringify([{ ticket: 'veilcast' }, { type: 'ticker', codes: coins.map(c => 'KRW-' + c) }]));
+    if (market === 'upbit') socket.send(JSON.stringify([{ ticket: 'castcloak' }, { type: 'ticker', codes: coins.map(c => 'KRW-' + c) }]));
   };
   socket.onmessage = async event => {
     wait = 1000;

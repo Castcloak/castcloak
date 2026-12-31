@@ -374,7 +374,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	installEventFilter(shortcutFilter);
 
 	stringstream name;
-	name << "Veilcast " VEILCAST_VERSION " based on OBS Studio " << App()->GetVersionString();
+	name << "Castcloak " CASTCLOAK_VERSION " based on OBS Studio " << App()->GetVersionString();
 	blog(LOG_INFO, "%s", name.str().c_str());
 	blog(LOG_INFO, "---------------------------------");
 
@@ -2040,7 +2040,7 @@ void OBSBasic::UpdateTitleBar()
 	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
 
 	/* The version is in the about dialog. */
-	name << "Veilcast";
+	name << "Castcloak";
 	if (safe_mode) {
 		name << " (" << Str("TitleBar.SafeMode") << ")";
 	}

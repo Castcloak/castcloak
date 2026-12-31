@@ -169,7 +169,7 @@ void ChatDock::forward(const ChatMessage &message)
 			if (!strstr(obs_data_get_string(settings, "url"), "/overlays/chat.html"))
 				return true;
 			calldata_t params = {};
-			calldata_set_string(&params, "eventName", "veilcastChat");
+			calldata_set_string(&params, "eventName", "castcloakChat");
 			calldata_set_string(&params, "jsonString", static_cast<const QByteArray *>(data)->constData());
 			proc_handler_call(obs_source_get_proc_handler(source), "javascript_event", &params);
 			calldata_free(&params);

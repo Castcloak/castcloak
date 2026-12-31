@@ -478,7 +478,7 @@ void OBSApp::FindThemes()
 	}
 
 	{
-		const std::string themeDir = App()->userConfigLocation.u8string() + "/veilcast/themes";
+		const std::string themeDir = App()->userConfigLocation.u8string() + "/castcloak/themes";
 
 		QDirIterator it(QString::fromStdString(themeDir), filters, QDir::Files);
 
@@ -998,7 +998,7 @@ bool OBSApp::SetTheme(const QString &name)
 
 #ifdef _DEBUG
 	/* Write resulting QSS to file in config dir "themes" folder. */
-	string filename("veilcast/themes/");
+	string filename("castcloak/themes/");
 	filename += theme->id.toStdString();
 	filename += ".out";
 
@@ -1067,7 +1067,7 @@ bool OBSApp::InitTheme()
 	}
 
 	char userDir[512];
-	if (GetAppConfigPath(userDir, sizeof(userDir), "veilcast/themes")) {
+	if (GetAppConfigPath(userDir, sizeof(userDir), "castcloak/themes")) {
 		auto configSearchDir = filesystem::u8path(userDir);
 		QDir::addSearchPath("theme", absolute(configSearchDir));
 	}

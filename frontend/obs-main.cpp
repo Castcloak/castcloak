@@ -397,10 +397,10 @@ static void create_log_file(fstream &logFile)
 {
 	stringstream dst;
 
-	get_last_log(false, "veilcast/logs", lastLogFile);
+	get_last_log(false, "castcloak/logs", lastLogFile);
 
 	currentLogFile = GenerateTimeDateFilename("txt");
-	dst << "veilcast/logs/" << currentLogFile.c_str();
+	dst << "castcloak/logs/" << currentLogFile.c_str();
 
 	BPtr<char> path(GetAppConfigPathPtr(dst.str().c_str()));
 
@@ -413,7 +413,7 @@ static void create_log_file(fstream &logFile)
 #endif
 
 	if (logFile.is_open()) {
-		delete_oldest_file(false, "veilcast/logs");
+		delete_oldest_file(false, "castcloak/logs");
 		base_set_log_handler(do_log, &logFile);
 	} else {
 		blog(LOG_ERROR, "Failed to open log file");
@@ -455,7 +455,7 @@ static void SaveProfilerData(const ProfilerSnapshot &snap)
 
 #define LITERAL_SIZE(x) x, (sizeof(x) - 1)
 	ostringstream dst;
-	dst.write(LITERAL_SIZE("veilcast/profiler_data/"));
+	dst.write(LITERAL_SIZE("castcloak/profiler_data/"));
 	dst.write(currentLogFile.c_str(), pos);
 	dst.write(LITERAL_SIZE(".csv.gz"));
 #undef LITERAL_SIZE
@@ -546,7 +546,7 @@ static int run_program(fstream &logFile, int argc, char *argv[])
 		bool created_log = false;
 
 		program.AppInit();
-		delete_oldest_file(false, "veilcast/profiler_data");
+		delete_oldest_file(false, "castcloak/profiler_data");
 
 		OBSTranslator translator;
 		program.installTranslator(&translator);
@@ -728,7 +728,7 @@ static void main_crash_handler(const char *format, va_list args, void * /* param
 	vsnprintf(text, MAX_CRASH_REPORT_SIZE, format, args);
 	text[MAX_CRASH_REPORT_SIZE - 1] = 0;
 
-	string crashFilePath = "veilcast/crashes";
+	string crashFilePath = "castcloak/crashes";
 
 	delete_oldest_file(true, crashFilePath.c_str());
 
@@ -824,7 +824,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
 
 #ifdef _WIN32
 static constexpr char vcRunErrorTitle[] = "Outdated Visual C++ Runtime";
-static constexpr char vcRunErrorMsg[] = "Veilcast requires a newer version of the Microsoft Visual C++ "
+static constexpr char vcRunErrorMsg[] = "Castcloak requires a newer version of the Microsoft Visual C++ "
 					"Redistributables.\n\nYou will now be directed to the download page.";
 static constexpr char vcRunInstallerUrl[] = "https://aka.ms/vc14/vc_redist.x64.exe";
 

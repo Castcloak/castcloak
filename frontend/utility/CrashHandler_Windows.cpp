@@ -74,7 +74,7 @@ std::filesystem::path CrashHandler::findLastCrashLog() const
 
 std::filesystem::path CrashHandler::getCrashLogDirectory() const
 {
-	BPtr crashLogDirectory = GetAppConfigPathPtr("veilcast/crashes");
+	BPtr crashLogDirectory = GetAppConfigPathPtr("castcloak/crashes");
 
 	std::string crashLogDirectoryString = crashLogDirectory.Get();
 

@@ -1,10 +1,10 @@
-/* Veilcast's own look: petrol surfaces, one aqua accent, and red kept for "live" and "blocked" only. */
+/* Castcloak's own look: petrol surfaces, one aqua accent, and red kept for "live" and "blocked" only. */
 
 @OBSThemeMeta {
-    name: 'Veilcast';
-    id: 'live.veilcast.Harbor';
+    name: 'Castcloak';
+    id: 'live.castcloak.Harbor';
     extends: 'com.obsproject.Yami';
-    author: 'Veilcast';
+    author: 'Castcloak';
     dark: 'true';
 }
 

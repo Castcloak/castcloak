@@ -185,7 +185,7 @@ void OBSBasic::ShowWhatsNew(const QString &url)
 static QString InstallerPath()
 {
 	char path[512];
-	GetAppConfigPath(path, sizeof(path), "veilcast/updates/Veilcast-setup.exe");
+	GetAppConfigPath(path, sizeof(path), "castcloak/updates/Castcloak-setup.exe");
 	return QT_UTF8(path);
 }
 #endif
@@ -273,7 +273,7 @@ void OBSBasic::OfferUpdate(const UpdateInfo &info, bool manualUpdate)
 	}
 
 	OBSUpdate dialog(this, manualUpdate,
-			 QStringLiteral("<h3>Veilcast %1</h3><p>%2</p>")
+			 QStringLiteral("<h3>Castcloak %1</h3><p>%2</p>")
 				 .arg(info.version.toHtmlEscaped(),
 				      info.notes.toHtmlEscaped().replace("\n", "<br>")));
 	const int choice = dialog.exec();
@@ -290,7 +290,7 @@ void OBSBasic::OfferUpdate(const UpdateInfo &info, bool manualUpdate)
 	}
 	/* bin/64bit is two levels below the folder that holds the uninstaller. */
 	if (!QFile::exists(QCoreApplication::applicationDirPath() + "/../../unins000.exe")) {
-		QDesktopServices::openUrl(QUrl(VEILCAST_SITE));
+		QDesktopServices::openUrl(QUrl(CASTCLOAK_SITE));
 		return;
 	}
 	DownloadUpdate(info);

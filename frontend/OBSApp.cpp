@@ -435,21 +435,21 @@ static bool MakeUserDirs()
 {
 	char path[512];
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/basic") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/basic") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
 		return false;
 	}
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/logs") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/logs") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
 		return false;
 	}
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/profiler_data") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/profiler_data") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
@@ -457,7 +457,7 @@ static bool MakeUserDirs()
 	}
 
 #ifdef _WIN32
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/crashes") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/crashes") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
@@ -465,14 +465,14 @@ static bool MakeUserDirs()
 	}
 #endif
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/updates") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/updates") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
 		return false;
 	}
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/plugin_config") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/plugin_config") <= 0) {
 		return false;
 	}
 	if (!do_mkdir(path)) {
@@ -482,9 +482,9 @@ static bool MakeUserDirs()
 	return true;
 }
 
-constexpr std::string_view OBSProfileSubDirectory = "veilcast/basic/profiles";
-constexpr std::string_view OBSScenesSubDirectory = "veilcast/basic/scenes";
-constexpr std::string_view OBSPluginManagerSubDirectory = "veilcast/plugin_manager";
+constexpr std::string_view OBSProfileSubDirectory = "castcloak/basic/profiles";
+constexpr std::string_view OBSScenesSubDirectory = "castcloak/basic/scenes";
+constexpr std::string_view OBSPluginManagerSubDirectory = "castcloak/plugin_manager";
 
 static bool MakeUserProfileDirs()
 {
@@ -565,7 +565,7 @@ bool OBSApp::InitGlobalConfig()
 {
 	char path[512];
 
-	int len = GetAppConfigPath(path, sizeof(path), "veilcast/global.ini");
+	int len = GetAppConfigPath(path, sizeof(path), "castcloak/global.ini");
 	if (len <= 0) {
 		return false;
 	}
@@ -637,7 +637,7 @@ bool OBSApp::InitGlobalConfig()
 
 bool OBSApp::InitUserConfig(std::filesystem::path &userConfigLocation, uint32_t lastVersion)
 {
-	const std::string userConfigFile = userConfigLocation.u8string() + "/veilcast/user.ini";
+	const std::string userConfigFile = userConfigLocation.u8string() + "/castcloak/user.ini";
 
 	int errorCode = userConfig.Open(userConfigFile.c_str(), CONFIG_OPEN_ALWAYS);
 
@@ -720,8 +720,8 @@ void OBSApp::MigrateLegacySettings(const uint32_t lastVersion)
 	}
 }
 
-static constexpr string_view OBSGlobalIniPath = "/veilcast/global.ini";
-static constexpr string_view OBSUserIniPath = "/veilcast/user.ini";
+static constexpr string_view OBSGlobalIniPath = "/castcloak/global.ini";
+static constexpr string_view OBSUserIniPath = "/castcloak/user.ini";
 
 bool OBSApp::MigrateGlobalSettings()
 {
@@ -852,7 +852,7 @@ bool LoadBranchesFile(vector<UpdateBranch> &out)
 	string error;
 	string branchesText;
 
-	BPtr<char> branchesFilePath = GetAppConfigPathPtr("veilcast/updates/branches.json");
+	BPtr<char> branchesFilePath = GetAppConfigPathPtr("castcloak/updates/branches.json");
 
 	QFile branchesFile(branchesFilePath.Get());
 	if (!branchesFile.open(QIODevice::ReadOnly)) {
@@ -990,7 +990,7 @@ static void move_basic_to_profiles(void)
 {
 	char path[512];
 
-	if (GetAppConfigPath(path, 512, "veilcast/basic") <= 0) {
+	if (GetAppConfigPath(path, 512, "castcloak/basic") <= 0) {
 		return;
 	}
 
@@ -1001,7 +1001,7 @@ static void move_basic_to_profiles(void)
 	}
 
 	const std::filesystem::path profilesPath =
-		App()->userProfilesLocation / std::filesystem::u8path("veilcast/basic/profiles");
+		App()->userProfilesLocation / std::filesystem::u8path("castcloak/basic/profiles");
 
 	if (std::filesystem::exists(profilesPath)) {
 		return;
@@ -1054,7 +1054,7 @@ static void move_basic_to_scene_collections(void)
 {
 	char path[512];
 
-	if (GetAppConfigPath(path, 512, "veilcast/basic") <= 0) {
+	if (GetAppConfigPath(path, 512, "castcloak/basic") <= 0) {
 		return;
 	}
 
@@ -1065,7 +1065,7 @@ static void move_basic_to_scene_collections(void)
 	}
 
 	const std::filesystem::path sceneCollectionPath =
-		App()->userScenesLocation / std::filesystem::u8path("veilcast/basic/scenes");
+		App()->userScenesLocation / std::filesystem::u8path("castcloak/basic/scenes");
 
 	if (std::filesystem::exists(sceneCollectionPath)) {
 		return;
@@ -1159,7 +1159,7 @@ void OBSApp::checkForUncleanShutdown()
 	bool hasUncleanShutdown = crashHandler_->hasUncleanShutdown();
 
 	if (hasUncleanShutdown) {
-		/* No upload is offered: crash reports of Veilcast do not belong on the servers of the OBS Project. */
+		/* No upload is offered: crash reports of Castcloak do not belong on the servers of the OBS Project. */
 		UncleanLaunchAction launchAction = handleUncleanShutdown(false);
 
 		safe_mode = launchAction.useSafeMode;
@@ -1185,7 +1185,7 @@ static bool StartupOBS(const char *locale, profiler_name_store_t *store)
 {
 	char path[512];
 
-	if (GetAppConfigPath(path, sizeof(path), "veilcast/plugin_config") <= 0) {
+	if (GetAppConfigPath(path, sizeof(path), "castcloak/plugin_config") <= 0) {
 		return false;
 	}
 
@@ -1427,14 +1427,14 @@ void OBSApp::uploadLastAppLog() const
 {
 	OBSBasic *basicWindow = static_cast<OBSBasic *>(GetMainWindow());
 
-	basicWindow->UploadLog("veilcast/logs", GetLastLog(), OBS::LogFileType::LastAppLog);
+	basicWindow->UploadLog("castcloak/logs", GetLastLog(), OBS::LogFileType::LastAppLog);
 }
 
 void OBSApp::uploadCurrentAppLog() const
 {
 	OBSBasic *basicWindow = static_cast<OBSBasic *>(GetMainWindow());
 
-	basicWindow->UploadLog("veilcast/logs", GetCurrentLog(), OBS::LogFileType::CurrentAppLog);
+	basicWindow->UploadLog("castcloak/logs", GetCurrentLog(), OBS::LogFileType::CurrentAppLog);
 }
 
 void OBSApp::uploadLastCrashLog()

@@ -269,7 +269,7 @@ void OBSBasic::MarkHighlight()
 	}
 	BPtr<char> folder = obs_frontend_get_current_record_output_path();
 	QFile file(QString::fromUtf8(folder.Get()) +
-		   QString("/Veilcast highlights %1.txt").arg(QDate::currentDate().toString("yyyy-MM-dd")));
+		   QString("/Castcloak highlights %1.txt").arg(QDate::currentDate().toString("yyyy-MM-dd")));
 	QString line;
 	if (streamClock.isValid())
 		line += "stream " + Clock(streamClock.elapsed()) + "  ";

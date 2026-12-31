@@ -1,4 +1,4 @@
-/* Shared look of the Veilcast overlays. */
+/* Shared look of the Castcloak overlays. */
 :root { --surface: rgba(11, 17, 19, .92); --line: #243237; --text: #E8F0EF; --muted: #9DB0B1; --up: #38C4B4; --down: #F26B6B; --accent: #6FD6CA; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: transparent; }

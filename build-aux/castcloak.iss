@@ -1,13 +1,13 @@
 ; Built by package-windows.ps1. Installs for the current user only, so no administrator is needed.
 ; The virtual camera is left out: registering it needs an administrator and would replace the one of OBS Studio.
 [Setup]
-AppId={{7B0F5C53-6C1E-4E0C-9C2B-51C6E2B7A0D4}
-AppName=Veilcast
+AppId={{3C9D41E2-8A57-4F6B-A1D0-6E2B94C7F538}
+AppName=Castcloak
 AppVersion={#Version}
-AppPublisher=Veilcast
-AppPublisherURL=https://veilcast.github.io
-AppSupportURL=https://veilcast.github.io
-DefaultDirName={localappdata}\Programs\Veilcast
+AppPublisher=Castcloak
+AppPublisherURL=https://castcloak.github.io
+AppSupportURL=https://castcloak.github.io
+DefaultDirName={localappdata}\Programs\Castcloak
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=lowest
@@ -15,7 +15,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 OutputDir={#Output}
-OutputBaseFilename=Veilcast-{#Version}-windows-x64-setup
+OutputBaseFilename=Castcloak-{#Version}-windows-x64-setup
 SetupIconFile=..\frontend\cmake\windows\obs-studio.ico
 UninstallDisplayIcon={app}\bin\64bit\obs64.exe
 VersionInfoVersion=0.1.0.{#Build}
@@ -30,12 +30,12 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [CustomMessages]
-en.StillRunning=Veilcast is still running. Close it and try again.
-ko.StillRunning=Veilcast가 아직 실행 중입니다. 종료한 뒤 다시 시도하세요.
+en.StillRunning=Castcloak is still running. Close it and try again.
+ko.StillRunning=Castcloak가 아직 실행 중입니다. 종료한 뒤 다시 시도하세요.
 en.Runtime=Installing the Microsoft Visual C++ runtime...
 ko.Runtime=Microsoft Visual C++ 런타임을 설치하는 중...
-en.RuntimeFailed=The Microsoft Visual C++ runtime could not be installed. Veilcast will show a download link when it starts.
-ko.RuntimeFailed=Microsoft Visual C++ 런타임을 설치하지 못했습니다. Veilcast를 시작하면 내려받기 링크가 나옵니다.
+en.RuntimeFailed=The Microsoft Visual C++ runtime could not be installed. Castcloak will show a download link when it starts.
+ko.RuntimeFailed=Microsoft Visual C++ 런타임을 설치하지 못했습니다. Castcloak를 시작하면 내려받기 링크가 나옵니다.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -44,16 +44,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Veilcast"; Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"
-Name: "{autodesktop}\Veilcast"; Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"; Tasks: desktopicon
+Name: "{autoprograms}\Castcloak"; Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"
+Name: "{autodesktop}\Castcloak"; Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"; Description: "{cm:LaunchProgram,Veilcast}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"; Description: "{cm:LaunchProgram,Castcloak}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\bin\64bit\obs64.exe"; WorkingDir: "{app}\bin\64bit"; Flags: nowait; Check: Relaunch
 
 [Code]
 const
-  RunningMutex = 'VeilcastCore';
+  RunningMutex = 'CastcloakCore';
 
 function HasSwitch(const Name: String): Boolean;
 var
@@ -116,7 +116,7 @@ begin
   for Waited := 1 to 30 do
   begin
     if not InUse(ExpandConstant('{app}\bin\64bit\obs64.exe')) and
-       not InUse(ExpandConstant('{app}\bin\64bit\veilcast-scan.exe')) then
+       not InUse(ExpandConstant('{app}\bin\64bit\castcloak-scan.exe')) then
       exit;
     Sleep(1000);
   end;

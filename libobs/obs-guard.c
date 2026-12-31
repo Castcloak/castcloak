@@ -1,5 +1,5 @@
 /******************************************************************************
-    Copyright (C) 2026 by Veilcast contributors
+    Copyright (C) 2026 by Castcloak contributors
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -23,7 +23,7 @@
 
 #include "obs-internal.h"
 #include "obs-guard.h"
-#include "veil-guard-protocol.h"
+#include "cloak-guard-protocol.h"
 
 #include <windows.h>
 
@@ -91,7 +91,7 @@ struct obs_guard {
 	HANDLE request;
 	HANDLE job;
 	HANDLE process;
-	struct veil_shared *shared;
+	struct cloak_shared *shared;
 	uint64_t last_launch;
 	bool showing_shield;
 	bool standalone; /* not the program picture, so the active sources say nothing about it */
@@ -104,7 +104,7 @@ static SRWLOCK status_lock = SRWLOCK_INIT;
 static bool status_blocked;
 static bool status_waiting;
 static uint64_t status_time;
-static char status_reason[VEIL_REASON_SIZE];
+static char status_reason[CLOAK_REASON_SIZE];
 static volatile long acknowledge_epoch;
 static volatile long guard_serial;
 static volatile bool captures_windows = true;
@@ -199,24 +199,24 @@ static bool start_scanner(struct obs_guard *guard)
 
 	DWORD len = GetModuleFileNameW(NULL, exe, MAX_PATH);
 	wchar_t *slash = (len && len < MAX_PATH) ? wcsrchr(exe, L'\\') : NULL;
-	if (!slash || wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - exe), L"veilcast-scan.exe") != 0)
+	if (!slash || wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - exe), L"castcloak-scan.exe") != 0)
 		return false;
 
-	swprintf_s(mapping_name, 64, L"Local\\VeilcastGuard-%lu-%ld", pid, serial);
-	swprintf_s(event_name, 64, L"Local\\VeilcastGuardRequest-%lu-%ld", pid, serial);
+	swprintf_s(mapping_name, 64, L"Local\\CastcloakGuard-%lu-%ld", pid, serial);
+	swprintf_s(event_name, 64, L"Local\\CastcloakGuardRequest-%lu-%ld", pid, serial);
 	swprintf_s(command, MAX_PATH + 192, L"\"%s\" --serve %s %s %lu", exe, mapping_name, event_name, pid);
 
-	guard->mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(struct veil_shared),
+	guard->mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, sizeof(struct cloak_shared),
 					    mapping_name);
 	guard->request = CreateEventW(NULL, FALSE, FALSE, event_name);
 	guard->job = CreateJobObjectW(NULL, NULL);
 	if (!guard->mapping || !guard->request || !guard->job)
 		goto fail;
-	guard->shared = MapViewOfFile(guard->mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(struct veil_shared));
+	guard->shared = MapViewOfFile(guard->mapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(struct cloak_shared));
 	if (!guard->shared)
 		goto fail;
-	guard->shared->magic = VEIL_PROTOCOL_MAGIC;
-	guard->shared->version = VEIL_PROTOCOL_VERSION;
+	guard->shared->magic = CLOAK_PROTOCOL_MAGIC;
+	guard->shared->version = CLOAK_PROTOCOL_VERSION;
 
 	JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
 	limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -273,7 +273,7 @@ static void draw_shield(gs_texture_t *target)
 	gs_clear(GS_CLEAR_COLOR, &color, 1.0f, 0);
 	gs_set_render_target(NULL, NULL);
 
-	char *path = obs_find_data_file("veilcast-shield.png");
+	char *path = obs_find_data_file("castcloak-shield.png");
 	gs_texture_t *image = path ? gs_texture_create_from_file(path) : NULL;
 	bfree(path);
 	if (!image)
@@ -300,13 +300,13 @@ static struct obs_guard *guard_create(gs_texture_t *canvas, gs_texture_t *output
 	guard->shown = gs_texture_create(cx, cy, format, 1, NULL, 0);
 
 	uint32_t scan_cx = gs_texture_get_width(canvas), scan_cy = gs_texture_get_height(canvas);
-	if (scan_cx > VEIL_MAX_WIDTH) {
-		scan_cy = (uint32_t)((uint64_t)scan_cy * VEIL_MAX_WIDTH / scan_cx);
-		scan_cx = VEIL_MAX_WIDTH;
+	if (scan_cx > CLOAK_MAX_WIDTH) {
+		scan_cy = (uint32_t)((uint64_t)scan_cy * CLOAK_MAX_WIDTH / scan_cx);
+		scan_cx = CLOAK_MAX_WIDTH;
 	}
-	if (scan_cy > VEIL_MAX_HEIGHT) {
-		scan_cx = (uint32_t)((uint64_t)scan_cx * VEIL_MAX_HEIGHT / scan_cy);
-		scan_cy = VEIL_MAX_HEIGHT;
+	if (scan_cy > CLOAK_MAX_HEIGHT) {
+		scan_cx = (uint32_t)((uint64_t)scan_cx * CLOAK_MAX_HEIGHT / scan_cy);
+		scan_cy = CLOAK_MAX_HEIGHT;
 	}
 	guard->scan_tex = gs_texture_create(scan_cx, scan_cy, GS_BGRA, 1, NULL, GS_RENDER_TARGET);
 	guard->scan_stage = gs_stagesurface_create(scan_cx, scan_cy, GS_BGRA);
@@ -536,9 +536,9 @@ static bool submit_staged(struct obs_guard *guard)
 	gs_stagesurface_unmap(guard->scan_stage);
 	guard->shared->width = cx;
 	guard->shared->height = cy;
-	guard->shared->verdict = VEIL_VERDICT_NONE;
+	guard->shared->verdict = CLOAK_VERDICT_NONE;
 	guard->shared->captures_windows = guard->standalone || os_atomic_load_bool(&captures_windows);
-	InterlockedExchange(&guard->shared->state, VEIL_SLOT_SUBMITTED);
+	InterlockedExchange(&guard->shared->state, CLOAK_SLOT_SUBMITTED);
 	return SetEvent(guard->request);
 }
 
@@ -566,14 +566,14 @@ static void advance_scan(struct obs_guard *guard, gs_texture_t *canvas, uint64_t
 		return;
 	}
 	if (guard->stage == SCAN_SUBMITTED) {
-		if (InterlockedCompareExchange(&guard->shared->state, VEIL_SLOT_IDLE, VEIL_SLOT_DONE) != VEIL_SLOT_DONE)
+		if (InterlockedCompareExchange(&guard->shared->state, CLOAK_SLOT_IDLE, CLOAK_SLOT_DONE) != CLOAK_SLOT_DONE)
 			return;
 		const uint64_t took = now - guard->scan_ts;
 		guard->scans++;
 		guard->scan_total_ns += took;
 		if (took > guard->scan_max_ns)
 			guard->scan_max_ns = took;
-		if (guard->shared->verdict == VEIL_VERDICT_CLEAN) {
+		if (guard->shared->verdict == CLOAK_VERDICT_CLEAN) {
 			struct held_frame *frame = find_frame(guard, guard->scan_seq);
 			if (!guard->scan_is_suspect) {
 				guard->clean_seq = guard->scan_seq;
@@ -584,8 +584,8 @@ static void advance_scan(struct obs_guard *guard, gs_texture_t *canvas, uint64_t
 					memcpy(guard->extra_thumb, frame->thumb, THUMB_CX * THUMB_CY);
 				guard->has_extra = frame && frame->has_thumb;
 			}
-		} else if (guard->shared->verdict == VEIL_VERDICT_DANGER && guard->scan_seq >= guard->min_seq) {
-			char reason[VEIL_REASON_SIZE];
+		} else if (guard->shared->verdict == CLOAK_VERDICT_DANGER && guard->scan_seq >= guard->min_seq) {
+			char reason[CLOAK_REASON_SIZE];
 			strncpy_s(reason, sizeof(reason), guard->shared->reason, _TRUNCATE);
 			set_blocked(reason, guard->epoch);
 		}
