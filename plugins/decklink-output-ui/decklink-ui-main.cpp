@@ -36,6 +36,7 @@ struct decklink_ui_output {
 	uint32_t video_linesize;
 
 	obs_video_info ovi;
+	struct obs_guard *guard;
 };
 
 static struct decklink_ui_output context = {0};
@@ -202,6 +203,8 @@ void preview_output_stop()
 		gs_stagesurface_destroy(surf);
 		surf = nullptr;
 	}
+	obs_guard_free(context_preview.guard);
+	context_preview.guard = nullptr;
 	gs_texrender_destroy(context_preview.texrender);
 	context_preview.texrender = nullptr;
 	gs_texrender_destroy(context_preview.texrender_premultiplied);
@@ -370,7 +373,10 @@ static void decklink_ui_render(void *param)
 		gs_blend_state_pop();
 		gs_texrender_end(texrender_premultiplied);
 
-		tex = gs_texrender_get_texture(texrender_premultiplied);
+		tex = obs_guard_texture(&ctx->guard, gs_texrender_get_texture(texrender_premultiplied));
+		if (!tex) {
+			return;
+		}
 	} else {
 		return;
 	}

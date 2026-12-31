@@ -69,6 +69,17 @@ function script_load(settings) obs.timer_add(tick, 20) end'''
 if switch:  # leak once, never acknowledge by hand, expect the safe scene to appear by itself
     lua = lua[:lua.index('local plan')] + '''local plan = { {8, function() show(true) end}, {16, function() obs.obs_frontend_recording_stop() end} }
 ''' + lua[lua.index('function tick'):]
+if '--flash' in sys.argv:
+    lua = lua[:lua.index('local plan')] + '''local plan = {}
+for i, n in ipairs({1, 2, 3, 5, 8, 1, 2, 3}) do
+  table.insert(plan, {i*4, function() left = n; print("E2E flash " .. n); show(true) end})
+  table.insert(plan, {i*4 + 2, ack})
+end
+table.insert(plan, {37, function() obs.obs_frontend_recording_stop() end})
+function script_tick(s)
+  if left then if left == 0 then show(false); left = nil else left = left - 1 end end
+end
+''' + lua[lua.index('function tick'):]
 (work / 'e2e.lua').write_text(lua)
 P = lambda p: str(p).replace('\\', '/')
 src = lambda name, kind, st, mix=0: dict(name=name, id=kind, versioned_id=kind, settings=st, mixers=mix, enabled=True, volume=1.0)
@@ -80,7 +91,7 @@ scene = dict(name='guard', current_scene='S', current_program_scene='S', scene_o
     src('safe', 'image_source', dict(file=P(work/'safe.png'))), src('Safe', 'scene', dict(id_counter=1, items=[item('safe', 1, True)])),
     src('S', 'scene', dict(id_counter=4, items=[item('clean', 1, True), item('secret', 2, False), item('motion', 4, True, 640, 700), item('sync', 3, True, 1700, 860)]))],
     modules={'scripts-tool': [dict(path=P(work/'e2e.lua'), settings={})]})
-cfg = run / 'config/obs-studio'
+cfg = run / ('config/obs-studio' if '--baseline' in sys.argv else 'config/veilcast')
 (cfg / 'basic/scenes').mkdir(parents=True, exist_ok=True); (cfg / 'basic/profiles/guard').mkdir(parents=True, exist_ok=True)
 (cfg / 'basic/scenes/guard.json').write_text(json.dumps(scene))
 (cfg / 'basic/profiles/guard/basic.ini').write_text(f'''[General]
@@ -104,7 +115,7 @@ FPSCommon={sys.argv[4] if len(sys.argv) > 4 else 30}
 (cfg / 'user.ini').write_text('[General]\nFirstRun=true\nConfirmOnExit=false\nEnableAutoUpdates=false\nLastVersion=553713664\n[Basic]\nProfile=guard\nProfileDir=guard\nSceneCollection=guard\nSceneCollectionFile=guard\nConfigOnNewProfile=false\n' + ('[BroadcastGuard]\nScene=Safe\n' if switch else ''))
 p = subprocess.Popen([run/'bin/64bit/obs64.exe', '--portable', '--multi', '--disable-updater', '--only-bundled-plugins', '--disable-missing-files-check',
     '--profile', 'guard', '--collection', 'guard', '--startrecording'], cwd=run/'bin/64bit')
-time.sleep(25 if '--baseline' in sys.argv or switch else 42)
+time.sleep(25 if '--baseline' in sys.argv or switch else 47 if '--flash' in sys.argv else 42)
 subprocess.run(['taskkill', '/PID', str(p.pid)], capture_output=True)
 try: p.wait(8)
 except subprocess.TimeoutExpired: p.kill(); print('note: had to force close')

@@ -1127,6 +1127,8 @@ bool obs_graphics_thread_loop(struct obs_graphics_context *context)
 	}
 #endif
 
+	obs_guard_tick();
+
 	source_profiler_render_begin();
 	profile_start(output_frame_name);
 	output_frames();

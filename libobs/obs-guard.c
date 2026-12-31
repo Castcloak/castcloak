@@ -10,7 +10,12 @@
 /* Rule for every frame: it goes out only if a scan of that frame or a later
  * one came back clean, and no scan reported danger since the last
  * acknowledgement. While a scan is late, the last frame that passed stays up
- * for a moment. Anything else, including any failure here, shows the shield. */
+ * for a moment. Anything else, including any failure here, shows the shield.
+ *
+ * Scans are slower than the frame rate, so a small grey copy of every frame is
+ * compared with the scanned ones. A frame that shows something no scan has
+ * seen, such as a window that flashed up, is scanned itself before anything
+ * from that point on may leave. */
 
 #ifndef _WIN32
 #error "The broadcast guard is only implemented for Windows. Building without it would send unchecked video."
@@ -27,10 +32,26 @@
 #define GAP_NS 500000000ULL
 #define MAX_FREEZE_NS 2000000000ULL
 
+/* small grey copy, compared in cells */
+#define THUMB_CX 480
+#define THUMB_CY 270
+#define CELL 15
+#define CELLS_X (THUMB_CX / CELL)
+#define CELLS_Y (THUMB_CY / CELL)
+#define THUMB_LATENCY 2       /* frames between staging and reading back, avoids stalling the GPU */
+#define PIXEL_CHANGED 18      /* of 255 */
+#define CELL_CHANGED 5        /* pixels of 225 */
+#define STILL_NS 60000000ULL  /* unseen content that holds still this long is readable */
+#define TEXT_EDGES 3          /* brightness jumps in one row; the outline of an object gives one or two */
+#define TEXT_ROWS 2           /* rows with that many jumps */
+#define SUSPECT_CELLS 3       /* a phrase of several words never fits into fewer */
+
 struct held_frame {
 	gs_texture_t *tex;
 	uint64_t ts;
 	uint64_t seq; /* 0 = empty */
+	uint8_t *thumb;
+	bool has_thumb;
 };
 
 enum scan_stage { SCAN_READY, SCAN_STAGED, SCAN_SUBMITTED };
@@ -41,7 +62,9 @@ struct obs_guard {
 	uint64_t seq;
 	uint64_t last_ts;
 	uint64_t interval;
-	uint64_t clean_seq; /* frames up to this one passed */
+	uint64_t clean_seq;   /* newest frame that was scanned and clean */
+	uint64_t cleared_seq; /* every frame up to this one is covered by a scan */
+	uint64_t suspect_seq; /* frame that must be scanned next, 0 = none */
 	uint64_t min_seq;   /* frames before this one are never shown */
 	long epoch;
 
@@ -52,6 +75,15 @@ struct obs_guard {
 	gs_texture_t *scan_tex;
 	gs_stagesurf_t *scan_stage;
 	enum scan_stage stage;
+	bool scan_is_suspect;
+
+	gs_texture_t *thumb_tex;
+	gs_stagesurf_t *thumb_stage[THUMB_LATENCY];
+	uint64_t thumb_seq[THUMB_LATENCY];
+	size_t thumb_next;
+	uint8_t *base_thumb;  /* scanned frame at or before cleared_seq */
+	uint8_t *extra_thumb; /* last suspect that was scanned and clean */
+	bool has_base, has_extra;
 	uint64_t scan_seq;
 	uint64_t scan_ts;
 
@@ -62,8 +94,9 @@ struct obs_guard {
 	struct veil_shared *shared;
 	uint64_t last_launch;
 	bool showing_shield;
+	bool standalone; /* not the program picture, so the active sources say nothing about it */
 
-	uint64_t scans, scan_total_ns, scan_max_ns, late_frames, sent_frames;
+	uint64_t scans, scan_total_ns, scan_max_ns, late_frames, sent_frames, suspects;
 };
 
 /* One latch for all outputs: danger on any canvas stops everything. */
@@ -74,6 +107,7 @@ static uint64_t status_time;
 static char status_reason[VEIL_REASON_SIZE];
 static volatile long acknowledge_epoch;
 static volatile long guard_serial;
+static volatile bool captures_windows = true;
 
 enum obs_guard_state obs_guard_get_state(char *reason, size_t size)
 {
@@ -262,9 +296,17 @@ static struct obs_guard *guard_create(gs_texture_t *canvas, gs_texture_t *output
 	guard->scan_stage = gs_stagesurface_create(scan_cx, scan_cy, GS_BGRA);
 
 	guard->interval = frame_interval;
-	const size_t count = (size_t)(OBS_GUARD_DELAY_NS / frame_interval) + 3;
+	guard->thumb_tex = gs_texture_create(THUMB_CX, THUMB_CY, GS_BGRA, 1, NULL, GS_RENDER_TARGET);
+	for (size_t i = 0; i < THUMB_LATENCY; i++)
+		guard->thumb_stage[i] = gs_stagesurface_create(THUMB_CX, THUMB_CY, GS_BGRA);
+	guard->base_thumb = bmalloc(THUMB_CX * THUMB_CY);
+	guard->extra_thumb = bmalloc(THUMB_CX * THUMB_CY);
+
+	/* Room for frames that wait for a suspect scan on top of the normal delay. */
+	const size_t count = (size_t)(OBS_GUARD_DELAY_NS * 2 / frame_interval) + 3;
 	da_resize(guard->ring, count);
 	for (size_t i = 0; i < count; i++) {
+		guard->ring.array[i].thumb = bmalloc(THUMB_CX * THUMB_CY);
 		guard->ring.array[i].tex = gs_texture_create(cx, cy, format, 1, NULL, 0);
 		if (!guard->ring.array[i].tex) {
 			blog(LOG_ERROR, "[guard] not enough video memory, output stays shielded");
@@ -281,12 +323,20 @@ void obs_guard_free(struct obs_guard *guard)
 	if (!guard)
 		return;
 	if (guard->scans)
-		blog(LOG_INFO, "[guard] %llu scans, average %llu ms, longest %llu ms, %llu of %llu frames repeated",
+		blog(LOG_INFO, "[guard] %llu scans, average %llu ms, longest %llu ms, %llu of %llu frames repeated, "
+		     "%llu frames needed their own scan",
 		     guard->scans, guard->scan_total_ns / guard->scans / 1000000, guard->scan_max_ns / 1000000,
-		     guard->late_frames, guard->sent_frames);
+		     guard->late_frames, guard->sent_frames, guard->suspects);
 	stop_scanner(guard);
-	for (size_t i = 0; i < guard->ring.num; i++)
+	for (size_t i = 0; i < guard->ring.num; i++) {
 		gs_texture_destroy(guard->ring.array[i].tex);
+		bfree(guard->ring.array[i].thumb);
+	}
+	for (size_t i = 0; i < THUMB_LATENCY; i++)
+		gs_stagesurface_destroy(guard->thumb_stage[i]);
+	gs_texture_destroy(guard->thumb_tex);
+	bfree(guard->base_thumb);
+	bfree(guard->extra_thumb);
 	da_free(guard->ring);
 	gs_texture_destroy(guard->shield);
 	gs_texture_destroy(guard->shown);
@@ -300,7 +350,162 @@ void obs_guard_free(struct obs_guard *guard)
 static void drop_held_frames(struct obs_guard *guard)
 {
 	guard->min_seq = guard->seq + 1;
+	guard->suspect_seq = 0;
+	guard->has_base = guard->has_extra = false;
 }
+
+static bool find_capture(void *param, obs_source_t *source)
+{
+	const char *id = obs_source_get_unversioned_id(source);
+	if (!id || !obs_source_active(source))
+		return true;
+	if (strcmp(id, "monitor_capture") != 0 && strcmp(id, "window_capture") != 0 && strcmp(id, "game_capture") != 0)
+		return true;
+	*(bool *)param = true;
+	return false;
+}
+
+/* Takes the source list lock, so it must run outside the graphics context. */
+void obs_guard_tick(void)
+{
+	bool found = false;
+	obs_enum_sources(find_capture, &found);
+	os_atomic_set_bool(&captures_windows, found);
+}
+
+static struct held_frame *find_frame(struct obs_guard *guard, uint64_t seq)
+{
+	for (size_t i = 0; i < guard->ring.num; i++)
+		if (seq && guard->ring.array[i].seq == seq)
+			return &guard->ring.array[i];
+	return NULL;
+}
+
+/* ------------------------------------------------------------------------- */
+
+static void read_thumb(struct obs_guard *guard)
+{
+	gs_stagesurf_t *stage = guard->thumb_stage[guard->thumb_next];
+	struct held_frame *frame = find_frame(guard, guard->thumb_seq[guard->thumb_next]);
+	uint8_t *data;
+	uint32_t linesize;
+	if (!frame || !stage || !gs_stagesurface_map(stage, &data, &linesize))
+		return;
+	for (size_t y = 0; y < THUMB_CY; y++) {
+		const uint8_t *in = data + y * linesize;
+		uint8_t *out = frame->thumb + y * THUMB_CX;
+		for (size_t x = 0; x < THUMB_CX; x++)
+			out[x] = (uint8_t)((in[x * 4] + in[x * 4 + 1] * 2 + in[x * 4 + 2]) >> 2);
+	}
+	gs_stagesurface_unmap(stage);
+	frame->has_thumb = true;
+}
+
+static void take_thumb(struct obs_guard *guard, gs_texture_t *canvas)
+{
+	read_thumb(guard);
+	guard->thumb_seq[guard->thumb_next] = guard->seq;
+	if (guard->thumb_tex && guard->thumb_stage[guard->thumb_next]) {
+		draw_texture(guard->thumb_tex, canvas, 0, 0, THUMB_CX, THUMB_CY);
+		gs_stage_texture(guard->thumb_stage[guard->thumb_next], guard->thumb_tex);
+	}
+	guard->thumb_next = (guard->thumb_next + 1) % THUMB_LATENCY;
+}
+
+/* Number of clearly different pixels in one cell. */
+static int cell_diff(const uint8_t *a, const uint8_t *b, size_t cell_x, size_t cell_y)
+{
+	int changed = 0;
+	for (size_t y = cell_y * CELL; y < (cell_y + 1) * CELL; y++) {
+		const size_t row = y * THUMB_CX + cell_x * CELL;
+		for (size_t x = 0; x < CELL; x++)
+			changed += abs((int)a[row + x] - (int)b[row + x]) > PIXEL_CHANGED;
+	}
+	return changed;
+}
+
+static bool looks_like_text(const uint8_t *thumb, size_t cell_x, size_t cell_y)
+{
+	int rows = 0;
+	for (size_t y = cell_y * CELL; y < (cell_y + 1) * CELL; y++) {
+		const uint8_t *row = thumb + y * THUMB_CX + cell_x * CELL;
+		int edges = 0;
+		for (size_t x = 1; x < CELL; x++)
+			edges += abs((int)row[x] - (int)row[x - 1]) > PIXEL_CHANGED;
+		rows += edges >= TEXT_EDGES;
+	}
+	return rows >= TEXT_ROWS;
+}
+
+/* True when `frame` shows text that neither neighbouring scan has seen: it differs from both while they resemble
+ * each other (a flash), or it held still long enough to read. A flash of less than STILL_NS on top of video that is
+ * already moving in the same place is not recognised. */
+static bool shows_unseen(struct obs_guard *guard, struct held_frame *frame, struct held_frame *scanned)
+{
+	const size_t still_frames = (size_t)(STILL_NS / guard->interval);
+	struct held_frame *later = find_frame(guard, frame->seq + (still_frames ? still_frames : 1));
+	struct held_frame *next = find_frame(guard, frame->seq + 1);
+	struct held_frame *prev1 = find_frame(guard, frame->seq - 1);
+	struct held_frame *prev2 = frame->seq > 2 ? find_frame(guard, frame->seq - 2) : NULL;
+	struct held_frame *prev3 = frame->seq > 3 ? find_frame(guard, frame->seq - 3) : NULL;
+	const bool history = prev1 && prev2 && prev3 && prev1->has_thumb && prev2->has_thumb && prev3->has_thumb;
+	const bool future = later && next && later->has_thumb && next->has_thumb;
+	int cells = 0;
+
+	for (size_t y = 0; y < CELLS_Y; y++) {
+		for (size_t x = 0; x < CELLS_X; x++) {
+			const int before = cell_diff(frame->thumb, guard->base_thumb, x, y);
+			if (before < CELL_CHANGED || !looks_like_text(frame->thumb, x, y))
+				continue;
+			const int after = cell_diff(frame->thumb, scanned->thumb, x, y);
+			if (after < CELL_CHANGED)
+				continue;
+			if (guard->has_extra && cell_diff(frame->thumb, guard->extra_thumb, x, y) < CELL_CHANGED)
+				continue;
+
+			const bool moving = history && cell_diff(prev1->thumb, prev2->thumb, x, y) >= CELL_CHANGED &&
+					    cell_diff(prev2->thumb, prev3->thumb, x, y) >= CELL_CHANGED;
+			const bool flash = !moving &&
+					   cell_diff(guard->base_thumb, scanned->thumb, x, y) * 2 < min(before, after);
+			const bool still = future && cell_diff(frame->thumb, next->thumb, x, y) == 0 &&
+					   cell_diff(frame->thumb, later->thumb, x, y) == 0;
+			if ((flash || still) && ++cells >= SUSPECT_CELLS)
+				return true;
+		}
+	}
+	return false;
+}
+
+/* Extends cleared_seq towards the newest clean scan and stops at the first frame that needs its own scan. */
+static void clear_frames(struct obs_guard *guard)
+{
+	struct held_frame *scanned = find_frame(guard, guard->clean_seq);
+	if (guard->suspect_seq || !scanned || scanned->seq < guard->min_seq || guard->cleared_seq >= guard->clean_seq)
+		return;
+	if (!scanned->has_thumb)
+		return; /* arrives within THUMB_LATENCY frames */
+
+	/* Nothing before min_seq can leave, so the first scan after a start or block only covers itself. */
+	if (!guard->has_base) {
+		guard->min_seq = max(guard->min_seq, scanned->seq);
+		guard->cleared_seq = scanned->seq;
+	}
+	while (guard->cleared_seq < scanned->seq) {
+		struct held_frame *frame = find_frame(guard, guard->cleared_seq + 1);
+		/* A frame that already left the ring can no longer be shown. */
+		if (frame && frame != scanned && (!frame->has_thumb || shows_unseen(guard, frame, scanned))) {
+			guard->suspect_seq = frame->seq;
+			guard->suspects++;
+			return;
+		}
+		guard->cleared_seq++;
+	}
+	memcpy(guard->base_thumb, scanned->thumb, THUMB_CX * THUMB_CY);
+	guard->has_base = true;
+	guard->has_extra = false;
+}
+
+/* ------------------------------------------------------------------------- */
 
 static bool submit_staged(struct obs_guard *guard)
 {
@@ -316,6 +521,7 @@ static bool submit_staged(struct obs_guard *guard)
 	guard->shared->width = cx;
 	guard->shared->height = cy;
 	guard->shared->verdict = VEIL_VERDICT_NONE;
+	guard->shared->captures_windows = guard->standalone || os_atomic_load_bool(&captures_windows);
 	InterlockedExchange(&guard->shared->state, VEIL_SLOT_SUBMITTED);
 	return SetEvent(guard->request);
 }
@@ -352,7 +558,16 @@ static void advance_scan(struct obs_guard *guard, gs_texture_t *canvas, uint64_t
 		if (took > guard->scan_max_ns)
 			guard->scan_max_ns = took;
 		if (guard->shared->verdict == VEIL_VERDICT_CLEAN) {
-			guard->clean_seq = guard->scan_seq;
+			struct held_frame *frame = find_frame(guard, guard->scan_seq);
+			if (!guard->scan_is_suspect) {
+				guard->clean_seq = guard->scan_seq;
+			} else if (guard->scan_seq == guard->suspect_seq) {
+				guard->suspect_seq = 0;
+				guard->cleared_seq = guard->scan_seq;
+				if (frame && frame->has_thumb)
+					memcpy(guard->extra_thumb, frame->thumb, THUMB_CX * THUMB_CY);
+				guard->has_extra = frame && frame->has_thumb;
+			}
 		} else if (guard->shared->verdict == VEIL_VERDICT_DANGER && guard->scan_seq >= guard->min_seq) {
 			char reason[VEIL_REASON_SIZE];
 			strncpy_s(reason, sizeof(reason), guard->shared->reason, _TRUNCATE);
@@ -361,10 +576,16 @@ static void advance_scan(struct obs_guard *guard, gs_texture_t *canvas, uint64_t
 		guard->stage = SCAN_READY;
 	}
 
-	draw_texture(guard->scan_tex, canvas, 0, 0, gs_texture_get_width(guard->scan_tex),
+	clear_frames(guard);
+	struct held_frame *suspect = find_frame(guard, guard->suspect_seq);
+	if (guard->suspect_seq && !suspect)
+		guard->suspect_seq = 0; /* it left the ring, so it can no longer be shown */
+	guard->scan_is_suspect = suspect != NULL;
+
+	draw_texture(guard->scan_tex, suspect ? suspect->tex : canvas, 0, 0, gs_texture_get_width(guard->scan_tex),
 		     gs_texture_get_height(guard->scan_tex));
 	gs_stage_texture(guard->scan_stage, guard->scan_tex);
-	guard->scan_seq = guard->seq;
+	guard->scan_seq = suspect ? suspect->seq : guard->seq;
 	guard->scan_ts = now;
 	guard->stage = SCAN_STAGED;
 }
@@ -375,7 +596,7 @@ static bool update_shown(struct obs_guard *guard, uint64_t now)
 	struct held_frame *best = NULL;
 	for (size_t i = 0; i < guard->ring.num; i++) {
 		struct held_frame *frame = &guard->ring.array[i];
-		if (frame->seq >= guard->min_seq && frame->seq > guard->shown_seq && frame->seq <= guard->clean_seq &&
+		if (frame->seq >= guard->min_seq && frame->seq > guard->shown_seq && frame->seq <= guard->cleared_seq &&
 		    frame->ts + OBS_GUARD_DELAY_NS <= now + guard->interval / 2 && (!best || frame->seq > best->seq))
 			best = frame;
 	}
@@ -402,6 +623,9 @@ gs_texture_t *obs_guard_filter(struct obs_guard **p_guard, gs_texture_t *canvas,
 		*p_guard = guard_create(canvas, output, frame_interval);
 	struct obs_guard *guard = *p_guard;
 
+	if (guard->last_ts == now)
+		return guard->showing_shield ? guard->shield : guard->shown;
+
 	/* outputs were stopped in between, so what is held belongs to an earlier session */
 	if (guard->last_ts && now - guard->last_ts > GAP_NS)
 		drop_held_frames(guard);
@@ -418,11 +642,15 @@ gs_texture_t *obs_guard_filter(struct obs_guard **p_guard, gs_texture_t *canvas,
 		gs_copy_texture(slot->tex, output);
 		slot->ts = now;
 		slot->seq = ++guard->seq;
+		slot->has_thumb = false;
 		guard->next = (guard->next + 1) % guard->ring.num;
 	}
 
-	if (slot->tex && guard->scan_tex && guard->scan_stage)
+	if (slot->tex && guard->scan_tex && guard->scan_stage) {
+		take_thumb(guard, canvas);
+		clear_frames(guard);
 		advance_scan(guard, canvas, now);
+	}
 
 	const bool safe = update_shown(guard, now);
 	const bool blocked = update_status(!safe);
@@ -437,4 +665,20 @@ gs_texture_t *obs_guard_filter(struct obs_guard **p_guard, gs_texture_t *canvas,
 	}
 	/* A missing shield texture yields NULL, which callers must treat as "send nothing". */
 	return shield ? guard->shield : guard->shown;
+}
+
+gs_texture_t *obs_guard_texture(struct obs_guard **guard, gs_texture_t *texture)
+{
+	if (!texture)
+		return NULL;
+	if (*guard && (*guard)->shown &&
+	    (gs_texture_get_width((*guard)->shown) != gs_texture_get_width(texture) ||
+	     gs_texture_get_height((*guard)->shown) != gs_texture_get_height(texture))) {
+		obs_guard_free(*guard);
+		*guard = NULL;
+	}
+	gs_texture_t *checked = obs_guard_filter(guard, texture, texture, obs->video.video_time,
+						 obs->video.video_frame_interval_ns);
+	(*guard)->standalone = true;
+	return checked;
 }

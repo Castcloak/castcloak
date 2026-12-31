@@ -467,6 +467,15 @@ enum obs_guard_state {
 /** Gets the state of the broadcast guard. `reason` receives the matched rule when blocked. */
 EXPORT enum obs_guard_state obs_guard_get_state(char *reason, size_t size);
 
+/**
+ * For anything that sends a texture out on its own instead of using an obs_output on obs_get_video().
+ * Returns what may be sent: an older checked frame, the protection screen, or NULL for nothing.
+ * Start with *guard = NULL, call once per frame, and free with obs_guard_free. Both need the graphics context.
+ */
+struct obs_guard;
+EXPORT gs_texture_t *obs_guard_texture(struct obs_guard **guard, gs_texture_t *texture);
+EXPORT void obs_guard_free(struct obs_guard *guard);
+
 /** Lifts a block. Only frames rendered after this call can go out, and only once they pass the scan. */
 EXPORT void obs_guard_acknowledge(void);
 

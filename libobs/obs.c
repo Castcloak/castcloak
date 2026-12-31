@@ -782,6 +782,8 @@ static void obs_free_render_textures(struct obs_core_video_mix *video)
 
 	obs_guard_free(video->guard);
 	video->guard = NULL;
+	obs_guard_free(video->texture_guard);
+	video->texture_guard = NULL;
 
 	gs_texture_destroy(video->render_texture);
 
@@ -2267,7 +2269,8 @@ gs_texture_t *obs_get_main_texture(void)
 	if (!video->texture_rendered)
 		return NULL;
 
-	return video->render_texture;
+	/* Callers send this out themselves, so they get checked frames only. */
+	return obs_guard_texture(&video->texture_guard, video->render_texture);
 }
 
 static obs_source_t *obs_load_source_type(obs_data_t *source_data, bool is_private)

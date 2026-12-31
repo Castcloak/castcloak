@@ -386,6 +386,7 @@ struct obs_core_video_mix {
 	bool mix_audio;
 
 	struct obs_guard *guard;
+	struct obs_guard *texture_guard; /* for obs_get_main_texture */
 };
 
 extern struct obs_core_video_mix *obs_create_video_mix(struct obs_video_info *ovi);

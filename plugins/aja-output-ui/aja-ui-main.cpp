@@ -37,6 +37,7 @@ struct preview_output {
 	uint32_t video_linesize;
 
 	obs_video_info ovi;
+	struct obs_guard *guard;
 };
 
 static struct preview_output context = {0};
@@ -109,6 +110,8 @@ void preview_output_stop()
 	obs_enter_graphics();
 	gs_stagesurface_destroy(context.stagesurface);
 	gs_texrender_destroy(context.texrender);
+	obs_guard_free(context.guard);
+	context.guard = nullptr;
 	obs_leave_graphics();
 
 	video_output_close(context.video_queue);
@@ -351,9 +354,14 @@ void render_preview_source(void *param, uint32_t, uint32_t)
 		gs_blend_state_pop();
 		gs_texrender_end(ctx->texrender);
 
+		gs_texture_t *checked = obs_guard_texture(&ctx->guard, gs_texrender_get_texture(ctx->texrender));
+		if (!checked) {
+			return;
+		}
+
 		struct video_frame output_frame;
 		if (video_output_lock_frame(ctx->video_queue, &output_frame, 1, os_gettime_ns())) {
-			gs_stage_texture(ctx->stagesurface, gs_texrender_get_texture(ctx->texrender));
+			gs_stage_texture(ctx->stagesurface, checked);
 
 			if (gs_stagesurface_map(ctx->stagesurface, &ctx->video_data, &ctx->video_linesize)) {
 				uint32_t linesize = output_frame.linesize[0];

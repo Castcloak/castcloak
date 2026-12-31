@@ -19,6 +19,7 @@
 
 #include "OBSBasic.hpp"
 
+#include <components/BroadcastGuardBadge.hpp>
 #include <utility/BroadcastGuardNotifier.hpp>
 #include "ui-config.h"
 
@@ -339,7 +340,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	installEventFilter(shortcutFilter);
 
 	stringstream name;
-	name << "OBS " << App()->GetVersionString();
+	name << "Veilcast " << App()->GetVersionString();
 	blog(LOG_INFO, "%s", name.str().c_str());
 	blog(LOG_INFO, "---------------------------------");
 
@@ -878,6 +879,13 @@ void OBSBasic::OBSInit()
 	ProfileScope("OBSBasic::OBSInit");
 
 	new BroadcastGuardNotifier(this);
+	ui->menubar->setCornerWidget(new BroadcastGuardBadge(ui->menubar), Qt::TopRightCorner);
+	/* These talk to servers of the OBS Project, which does not support this app. */
+	for (QAction *action : {ui->actionUploadCurrentLog, ui->actionUploadLastLog, ui->actionUploadLastCrashLog,
+				ui->actionCheckForUpdates, ui->actionRepair, ui->actionShowWhatsNew}) {
+		if (action)
+			action->setVisible(false);
+	}
 
 	if (!InitBasicConfig()) {
 		throw "Failed to load basic.ini";
@@ -1986,7 +1994,7 @@ void OBSBasic::UpdateTitleBar()
 	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
 	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
 
-	name << "OBS ";
+	name << "Veilcast ";
 	if (previewProgramMode) {
 		name << "Studio ";
 	}

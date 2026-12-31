@@ -10,6 +10,8 @@ target_link_libraries(obs-studio PRIVATE OBS::qt-slider-ignorewheel)
 target_sources(
   obs-studio
   PRIVATE
+    components/BroadcastGuardBadge.cpp
+    components/BroadcastGuardBadge.hpp
     components/AbsoluteSlider.cpp
     components/AbsoluteSlider.hpp
     components/AccessibleAlignmentCell.cpp

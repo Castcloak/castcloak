@@ -1,0 +1,97 @@
+/* Veilcast's own look: petrol surfaces, one aqua accent, and red kept for "live" and "blocked" only. */
+
+@OBSThemeMeta {
+    name: 'Veilcast';
+    id: 'live.veilcast.Harbor';
+    extends: 'com.obsproject.Yami';
+    author: 'Veilcast';
+    dark: 'true';
+}
+
+@OBSThemeVars {
+    --blue1: #6FD6CA;
+    --blue2: #2E9F94;
+    --blue3: #1D7A72;
+    --blue4: #17635D;
+    --blue5: #124C48;
+    --blue6: #0E3A38;
+
+    --red1: #FF8A80;
+    --red2: #F05454;
+    --red3: #C93B3F;
+    --red4: #A32D33;
+    --red5: #7A2228;
+    --red6: #4F181D;
+
+    --grey1: #4B6B70;
+    --grey2: #3A575C;
+    --grey3: #2E484D;
+    --grey4: #24393E;
+    --grey5: #1B2D32;
+    --grey6: #142428;
+    --grey7: #0E1A1D;
+    --grey8: #091214;
+
+    --white1: #EDF5F3;
+    --white5: #93A9A8;
+
+    --border_radius: 6px;
+    --border_radius_small: 4px;
+    --border_radius_large: 10px;
+
+    --input_border: var(--grey4);
+    --input_border_hover: var(--grey1);
+    --scrollbar_size: 10px;
+}
+
+QMenuBar {
+    padding: 4px 4px 4px 4px;
+}
+
+QDockWidget::title {
+    background-color: transparent;
+    border: none;
+    padding: var(--padding_xlarge) var(--padding_large) var(--padding_base) var(--padding_large);
+}
+
+#guardBadge {
+    margin: 2px 6px 2px 0px;
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-weight: bold;
+    color: var(--text_muted);
+    background-color: var(--grey5);
+}
+
+#guardBadge.guard-clear {
+    color: #0B2220;
+    background-color: var(--primary_lighter);
+}
+
+#guardBadge.guard-waiting {
+    color: #2B1E04;
+    background-color: #ECB248;
+}
+
+#guardBadge.guard-blocked {
+    color: #FFFFFF;
+    background-color: var(--red3);
+}
+
+#streamButton {
+    font-weight: bold;
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+#streamButton:hover {
+    background-color: var(--primary_light);
+    border-color: var(--primary_light);
+}
+
+#streamButton:checked,
+#recordButton:checked {
+    color: #FFFFFF;
+    background-color: var(--red3);
+    border-color: var(--red3);
+}
