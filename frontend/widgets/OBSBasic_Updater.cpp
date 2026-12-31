@@ -28,6 +28,7 @@
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QFileInfo>
 #include <QProcess>
 #include <QProgressDialog>
 #endif
@@ -180,8 +181,20 @@ void OBSBasic::ShowWhatsNew(const QString &url)
 #endif
 }
 
+#ifdef _WIN32
+static QString InstallerPath()
+{
+	char path[512];
+	GetAppConfigPath(path, sizeof(path), "veilcast/updates/Veilcast-setup.exe");
+	return QT_UTF8(path);
+}
+#endif
+
 void OBSBasic::TimedCheckForUpdates()
 {
+#ifdef _WIN32
+	QFile::remove(InstallerPath()); /* left behind by the last update */
+#endif
 	if (App()->IsUpdaterDisabled()) {
 		return;
 	}
@@ -285,12 +298,8 @@ void OBSBasic::OfferUpdate(const UpdateInfo &info, bool manualUpdate)
 
 void OBSBasic::DownloadUpdate(const UpdateInfo &info)
 {
-	char folder[512];
-	if (GetAppConfigPath(folder, sizeof(folder), "veilcast/updates") <= 0) {
-		return;
-	}
-	QDir().mkpath(QT_UTF8(folder));
-	const QString installer = QDir(QT_UTF8(folder)).filePath("Veilcast-setup.exe");
+	const QString installer = InstallerPath();
+	QDir().mkpath(QFileInfo(installer).path());
 
 	/* Modal, so that no stream can start before the app closes itself. */
 	QProgressDialog progress(QTStr("Update.Downloading").arg(info.version), QTStr("Cancel"), 0, 101, this);

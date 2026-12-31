@@ -83,14 +83,14 @@ begin
   end;
   Result := not CheckForMutexes(RunningMutex);
   if not Result then
-    MsgBox(CustomMessage('StillRunning'), mbError, MB_OK);
+    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
 end;
 
 function InitializeUninstall: Boolean;
 begin
   Result := not CheckForMutexes(RunningMutex);
   if not Result then
-    MsgBox(CustomMessage('StillRunning'), mbError, MB_OK);
+    SuppressibleMsgBox(CustomMessage('StillRunning'), mbError, MB_OK, IDOK);
 end;
 
 // The mutex goes away before the process does, and a running program cannot be replaced.
