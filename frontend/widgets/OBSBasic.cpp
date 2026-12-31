@@ -497,8 +497,6 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	QPoint newPos = curPos + statsDockPos;
 	statsDock->move(newPos);
 
-	ui->actionReleaseNotes->setVisible(true);
-
 	ui->previewDisabledWidget->setContextMenuPolicy(Qt::CustomContextMenu);
 	connect(ui->enablePreviewButton, &QPushButton::clicked, this, &OBSBasic::TogglePreview);
 
@@ -924,7 +922,8 @@ void OBSBasic::OBSInit()
 	ui->menubar->setCornerWidget(new BroadcastGuardBadge(ui->menubar), Qt::TopRightCorner);
 	/* These talk to servers of the OBS Project, which does not support this app. */
 	for (QAction *action : {ui->actionUploadCurrentLog, ui->actionUploadLastLog, ui->actionUploadLastCrashLog,
-				ui->actionCheckForUpdates, ui->actionRepair, ui->actionShowWhatsNew}) {
+				ui->actionCheckForUpdates, ui->actionRepair, ui->actionShowWhatsNew,
+				ui->actionReleaseNotes, ui->actionHelpPortal, ui->actionWebsite, ui->actionDiscord}) {
 		if (action)
 			action->setVisible(false);
 	}

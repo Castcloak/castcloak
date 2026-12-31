@@ -8,7 +8,7 @@ if(NOT TARGET OBS::inject-library)
   add_subdirectory("${CMAKE_SOURCE_DIR}/shared/obs-inject-library" "${CMAKE_BINARY_DIR}/shared/obs-inject-library")
 endif()
 
-option(ENABLE_COMPAT_UPDATES "Checks for capture compatibility data updates" ON)
+option(ENABLE_COMPAT_UPDATES "Checks for capture compatibility data updates" OFF)
 
 set(COMPAT_URL "https://obsproject.com/obs2_update/win-capture" CACHE STRING "Default services package URL")
 mark_as_advanced(COMPAT_URL)

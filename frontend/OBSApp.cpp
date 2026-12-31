@@ -1157,16 +1157,12 @@ void OBSApp::AppInit()
 void OBSApp::checkForUncleanShutdown()
 {
 	bool hasUncleanShutdown = crashHandler_->hasUncleanShutdown();
-	bool hasNewCrashLog = crashHandler_->hasNewCrashLog();
 
 	if (hasUncleanShutdown) {
-		UncleanLaunchAction launchAction = handleUncleanShutdown(hasNewCrashLog);
+		/* No upload is offered: crash reports of Veilcast do not belong on the servers of the OBS Project. */
+		UncleanLaunchAction launchAction = handleUncleanShutdown(false);
 
 		safe_mode = launchAction.useSafeMode;
-
-		if (launchAction.sendCrashReport) {
-			crashHandler_->uploadLastCrashLog();
-		}
 	}
 }
 

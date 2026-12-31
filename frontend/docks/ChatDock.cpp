@@ -34,12 +34,13 @@ struct Platform {
 	const char *id;
 	const char *name;
 	const char *color;
+	const char *page; /* its own chat page, for when reading the chat does not work */
 };
 
 const Platform platforms[] = {
-	{"twitch", "Twitch", "#A970FF"},
-	{"kick", "Kick", "#53FC18"},
-	{"chzzk", "CHZZK", "#00FFA3"},
+	{"twitch", "Twitch", "#A970FF", "https://www.twitch.tv/popout/%1/chat"},
+	{"kick", "Kick", "#53FC18", "https://kick.com/popout/%1/chat"},
+	{"chzzk", "CHZZK", "#00FFA3", "https://chzzk.naver.com/live/%1/chat"},
 };
 
 const Platform &FindPlatform(const QString &id)
@@ -79,6 +80,14 @@ ChatDock::ChatDock(QWidget *parent) : QFrame(parent), hub(new ChatHub(this))
 	status = new QLabel(this);
 	status->setObjectName("simulcastEmpty");
 	status->setWordWrap(true);
+	status->setTextFormat(Qt::RichText);
+	connect(status, &QLabel::linkActivated, this, [this](const QString &id) {
+		for (const ChatHub::Channel &channel : hub->channels()) {
+			const Platform &platform = FindPlatform(channel.platform);
+			if (channel.id == id)
+				return emit openPage(QString(platform.name) + " Chat", QString(platform.page).arg(channel.name));
+		}
+	});
 	layout->addWidget(status);
 
 	hideScams = new QCheckBox(QTStr("Chat.HideScams"), this);
@@ -178,7 +187,10 @@ void ChatDock::refresh()
 			text = "Chat.State.Live";
 		else if (hub->state(channel.id) == ChatHub::State::Connecting)
 			text = "Chat.State.Connecting";
-		parts << QString("%1: %2").arg(FindPlatform(channel.platform).name, QTStr(text));
+		QString part = QString("%1: %2").arg(FindPlatform(channel.platform).name, QTStr(text));
+		if (hub->state(channel.id) == ChatHub::State::Retrying)
+			part += QString(" <a style='color:#6FD6CA' href='%1'>%2</a>").arg(channel.id, QTStr("Chat.OpenPage"));
+		parts << part;
 	}
 	if (scams)
 		parts << QTStr("Chat.ScamCount").arg(scams);
