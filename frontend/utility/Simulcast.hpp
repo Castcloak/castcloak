@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility/VerticalCanvas.hpp>
+
 #include <obs-frontend-api.h>
 #include <obs.hpp>
 
@@ -10,10 +12,10 @@
 #include <memory>
 #include <vector>
 
-/** Sends the main stream to more platforms at the same time.
+/** Sends the stream to more platforms at the same time.
  *
- *  Every destination reuses the encoders of the main stream, so the picture is encoded once, costs no extra
- *  GPU time, and has already passed the broadcast guard. Destinations follow the main stream: they start
+ *  Horizontal destinations reuse the encoders of the main stream, so the picture is encoded once and has already
+ *  passed the broadcast guard. Vertical ones share one encoder of the vertical canvas, which has its own guard. Destinations follow the main stream: they start
  *  when it is up and stop when it stops. */
 class Simulcast : public QObject {
 	Q_OBJECT
@@ -26,6 +28,7 @@ public:
 		QString server;
 		QString key;
 		bool enabled = true;
+		bool vertical = false;
 	};
 
 	enum class State { Off, Connecting, Live, Reconnecting, Failed };
@@ -37,7 +40,7 @@ public:
 		int droppedFrames = 0;
 	};
 
-	explicit Simulcast(QObject *parent);
+	Simulcast(VerticalCanvas *vertical, QObject *parent);
 	~Simulcast();
 
 	const std::vector<Target> &targets() const { return list; }
@@ -63,6 +66,7 @@ private:
 	void stopAll(bool force);
 	void update(const QString &id, uint64_t serial, State state, const QString &error);
 
+	VerticalCanvas *vertical;
 	std::vector<Target> list;
 	std::map<QString, std::unique_ptr<Session>> sessions;
 	uint64_t nextSerial = 0;

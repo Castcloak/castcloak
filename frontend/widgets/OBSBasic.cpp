@@ -20,7 +20,9 @@
 #include "OBSBasic.hpp"
 
 #include <components/BroadcastGuardBadge.hpp>
+#include <docks/ChatDock.hpp>
 #include <docks/SimulcastDock.hpp>
+#include <docks/VerticalDock.hpp>
 #include <utility/BroadcastGuardNotifier.hpp>
 #include "ui-config.h"
 
@@ -61,6 +63,7 @@
 #endif
 #include <qt-wrappers.hpp>
 
+#include <QDesktopServices>
 #include <QActionGroup>
 #include <QThread>
 #include <QWidgetAction>
@@ -187,7 +190,28 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	simulcastDock = new OBSDock(this);
 	simulcastDock->setObjectName(QStringLiteral("simulcastDock"));
 	simulcastDock->setWindowTitle(QTStr("Simulcast.Title"));
-	simulcastDock->setWidget(new SimulcastDock(simulcastDock));
+	auto vertical = new VerticalCanvas(this);
+	simulcastDock->setWidget(new SimulcastDock(vertical, simulcastDock));
+
+	verticalDock = new OBSDock(this);
+	verticalDock->setObjectName(QStringLiteral("verticalDock"));
+	verticalDock->setWindowTitle(QTStr("Vertical.Title"));
+	verticalDock->setWidget(new VerticalDock(vertical, verticalDock));
+
+	chatDock = new OBSDock(this);
+	chatDock->setObjectName(QStringLiteral("chatDock"));
+	chatDock->setWindowTitle(QTStr("Chat.Title"));
+	auto chat = new ChatDock(chatDock);
+	chatDock->setWidget(chat);
+	connect(chat, &ChatDock::openPage, this, [this](const QString &title, const QString &url) {
+#ifdef BROWSER_AVAILABLE
+		if (cef) {
+			AddExtraBrowserDock(title, url, QString(), true);
+			return;
+		}
+#endif
+		QDesktopServices::openUrl(QUrl(url));
+	});
 
 	connect(controls, &OBSBasicControls::StreamButtonClicked, this, &OBSBasic::StreamActionTriggered);
 
@@ -255,6 +279,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	resizeDocks({ui->scenesDock, ui->sourcesDock}, {sideDockWidth, sideDockWidth}, Qt::Horizontal);
 	addDockWidget(Qt::BottomDockWidgetArea, simulcastDock);
 	addDockWidget(Qt::BottomDockWidgetArea, controlsDock);
+	addDockWidget(Qt::RightDockWidgetArea, chatDock);
+	tabifyDockWidget(chatDock, verticalDock);
+	chatDock->raise();
 
 	startingDockLayout = saveState();
 
@@ -427,6 +454,8 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	SETUP_DOCK(ui->mixerDock);
 	SETUP_DOCK(ui->transitionsDock);
 	SETUP_DOCK(simulcastDock);
+	SETUP_DOCK(verticalDock);
+	SETUP_DOCK(chatDock);
 	SETUP_DOCK(controlsDock);
 	SETUP_DOCK(statsDock);
 #undef SETUP_DOCK
@@ -890,6 +919,7 @@ void OBSBasic::OBSInit()
 	connect(importAction, &QAction::triggered, this, &OBSBasic::ImportFromOBS);
 	ui->menu_File->insertAction(ui->action_Settings, importAction);
 
+	SetupCryptoMenu();
 	new BroadcastGuardNotifier(this);
 	ui->menubar->setCornerWidget(new BroadcastGuardBadge(ui->menubar), Qt::TopRightCorner);
 	/* These talk to servers of the OBS Project, which does not support this app. */

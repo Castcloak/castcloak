@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Veilcast donation card</title>
+<link rel="stylesheet" href="overlay.css">
+<style>
+body { display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: 10px; background: rgba(11, 17, 19, .96); }
+h1 { font-size: 28px; font-weight: 700; line-height: 1.2; }
+canvas { width: 316px; height: 316px; border-radius: 6px; background: #fff; image-rendering: pixelated; }
+code { font: 600 19px/1.4 Consolas, monospace; overflow-wrap: anywhere; color: var(--muted); }
+code b { color: var(--accent); }
+</style>
+<h1 id="title"></h1><canvas id="qr"></canvas><code id="address"></code>
+<script>
+// ?title=&address=&size=<modules>&qr=<rows of 0 and 1>   The app makes the QR code, nothing is looked up.
+const q = new URLSearchParams(location.search), address = q.get('address') || '', size = +q.get('size') || 0, bits = q.get('qr') || '';
+document.getElementById('title').textContent = q.get('title') || '';
+const code = document.getElementById('address');
+const strong = text => Object.assign(document.createElement('b'), { textContent: text });
+code.append(strong(address.slice(0, 6)), address.slice(6, -6), strong(address.slice(-6)));
+const canvas = document.getElementById('qr'), quiet = 4;
+canvas.width = canvas.height = size + quiet * 2;
+const draw = canvas.getContext('2d');
+draw.fillStyle = '#fff'; draw.fillRect(0, 0, canvas.width, canvas.height); draw.fillStyle = '#0B1113';
+for (let i = 0; i < size * size; i++) if (bits[i] === '1') draw.fillRect(quiet + i % size, quiet + Math.floor(i / size), 1, 1);
+</script>

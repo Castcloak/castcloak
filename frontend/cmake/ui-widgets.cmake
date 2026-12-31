@@ -5,7 +5,8 @@ if(NOT TARGET OBS::qt-vertical-scroll-area)
   )
 endif()
 
-target_link_libraries(obs-studio PRIVATE OBS::qt-vertical-scroll-area)
+find_package(qrcodegencpp REQUIRED)
+target_link_libraries(obs-studio PRIVATE OBS::qt-vertical-scroll-area qrcodegencpp::qrcodegencpp)
 
 target_sources(
   obs-studio
@@ -19,6 +20,7 @@ target_sources(
     widgets/OBSBasic_Browser.cpp
     widgets/OBSBasic_Canvases.cpp
     widgets/OBSBasic_Clipboard.cpp
+    widgets/OBSBasic_Crypto.cpp
     widgets/OBSBasic_ContextToolbar.cpp
     widgets/OBSBasic_Docks.cpp
     widgets/OBSBasic_Dropfiles.cpp

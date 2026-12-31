@@ -251,3 +251,10 @@ VolumeControl .mixer-category {
     background: var(--grey5);
     color: var(--text_muted);
 }
+
+/* Chat */
+#chatView {
+    background-color: var(--bg_base);
+    border: none;
+    padding: 0px;
+}

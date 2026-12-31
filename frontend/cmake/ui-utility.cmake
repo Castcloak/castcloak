@@ -58,6 +58,12 @@ target_sources(
     utility/ScreenshotObj.hpp
     utility/SettingsEventFilter.hpp
     utility/SimpleOutput.cpp
+    utility/ChatFilter.cpp
+    utility/ChatFilter.hpp
+    utility/ChatHub.cpp
+    utility/ChatHub.hpp
+    utility/VerticalCanvas.cpp
+    utility/VerticalCanvas.hpp
     utility/Simulcast.cpp
     utility/Simulcast.hpp
     utility/SimpleOutput.hpp

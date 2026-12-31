@@ -122,3 +122,14 @@ add_core_module(win-dshow PLATFORMS WINDOWS)
 add_core_module(win-wasapi PLATFORMS WINDOWS)
 
 set_obs_core_modules()
+
+# Each of these builds its 32-bit twin in the same build_x86 directory, which fails when two do so at once.
+set(previous_x86_builder "")
+foreach(target IN ITEMS graphics-hook inject-helper get-graphics-offsets obs-virtualcam-module)
+  if(TARGET ${target})
+    if(previous_x86_builder)
+      add_dependencies(${target} ${previous_x86_builder})
+    endif()
+    set(previous_x86_builder ${target})
+  endif()
+endforeach()

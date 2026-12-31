@@ -39,6 +39,7 @@
 #include <util/threading.h>
 #include <util/util.hpp>
 
+#include <QElapsedTimer>
 #include <QAccessible>
 #include <QPointer>
 #include <QSystemTrayIcon>
@@ -453,6 +454,8 @@ private:
 
 	QPointer<OBSDock> controlsDock;
 	QPointer<OBSDock> simulcastDock;
+	QPointer<OBSDock> verticalDock;
+	QPointer<OBSDock> chatDock;
 	QPointer<OBSDock> mixerDock;
 
 public:
@@ -497,7 +500,7 @@ private:
 
 	obs_hotkey_pair_id streamingHotkeys, recordingHotkeys, pauseHotkeys, replayBufHotkeys, vcamHotkeys,
 		togglePreviewHotkeys, contextBarHotkeys;
-	obs_hotkey_id forceStreamingStopHotkey, splitFileHotkey, addChapterHotkey, saveReplayBufferHotkey, hideNowHotkey;
+	obs_hotkey_id forceStreamingStopHotkey, splitFileHotkey, addChapterHotkey, saveReplayBufferHotkey, hideNowHotkey, highlightHotkey;
 
 	void InitHotkeys();
 	void CreateHotkeys();
@@ -907,6 +910,13 @@ private:
 	OBSProfileCache profiles{};
 
 	void OfferOBSImport();
+
+	/* Crypto menu */
+	QElapsedTimer streamClock, recordClock;
+	int highlights = 0;
+	void SetupCryptoMenu();
+	void MarkHighlight();
+	void ShowStreamCheck();
 
 	void SetupNewProfile(const std::string &profileName, bool useWizard = false);
 	void SetupDuplicateProfile(const std::string &profileName);

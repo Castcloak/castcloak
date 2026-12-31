@@ -77,7 +77,7 @@ static QString StopReason(int code, const char *detail)
 	}
 }
 
-Simulcast::Simulcast(QObject *parent) : QObject(parent)
+Simulcast::Simulcast(VerticalCanvas *vertical, QObject *parent) : QObject(parent), vertical(vertical)
 {
 	obs_frontend_add_event_callback(frontendEvent, this);
 }
@@ -146,6 +146,7 @@ void Simulcast::load()
 		target.server = QString::fromUtf8(obs_data_get_string(item, "server"));
 		target.key = QString::fromUtf8(Unprotect(obs_data_get_string(item, "protected_key")));
 		target.enabled = obs_data_get_bool(item, "enabled");
+		target.vertical = obs_data_get_bool(item, "vertical");
 		if (!target.id.isEmpty())
 			list.push_back(std::move(target));
 	}
@@ -164,6 +165,7 @@ void Simulcast::save() const
 		obs_data_set_string(item, "server", QT_TO_UTF8(target.server));
 		obs_data_set_string(item, "protected_key", Protect(target.key.toUtf8()).constData());
 		obs_data_set_bool(item, "enabled", target.enabled);
+		obs_data_set_bool(item, "vertical", target.vertical);
 		obs_data_array_push_back(array, item);
 	}
 	obs_data_set_array(data, "targets", array);
@@ -247,6 +249,13 @@ void Simulcast::start(const Target &target)
 		return fail(QTStr("Simulcast.Error.Encoder"));
 	if (target.key.isEmpty())
 		return fail(QTStr("Simulcast.Error.NoKey"));
+	OBSEncoder verticalVideo; /* kept until the output holds it */
+	if (target.vertical) {
+		verticalVideo = vertical->encoder(video);
+		video = verticalVideo;
+		if (!video)
+			return fail(QTStr("Simulcast.Error.Vertical"));
+	}
 
 	OBSDataAutoRelease serviceSettings = obs_data_create();
 	obs_data_set_string(serviceSettings, "server", QT_TO_UTF8(target.server));

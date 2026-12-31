@@ -169,6 +169,15 @@ void OBSBasic::CreateHotkeys()
 		nullptr);
 	LoadHotkey(hideNowHotkey, "Veilcast.HideNow");
 
+	highlightHotkey = obs_hotkey_register_frontend(
+		"Veilcast.MarkHighlight", Str("Crypto.Highlight"),
+		[](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
+			if (pressed)
+				QMetaObject::invokeMethod(static_cast<OBSBasic *>(data), &OBSBasic::MarkHighlight);
+		},
+		this);
+	LoadHotkey(highlightHotkey, "Veilcast.MarkHighlight");
+
 	recordingHotkeys = obs_hotkey_pair_register_frontend(
 		"OBSBasic.StartRecording", Str("Basic.Main.StartRecording"), "OBSBasic.StopRecording",
 		Str("Basic.Main.StopRecording"),
@@ -329,6 +338,7 @@ void OBSBasic::ClearHotkeys()
 	obs_hotkey_pair_unregister(recordingHotkeys);
 	obs_hotkey_pair_unregister(pauseHotkeys);
 	obs_hotkey_unregister(hideNowHotkey);
+	obs_hotkey_unregister(highlightHotkey);
 	obs_hotkey_unregister(splitFileHotkey);
 	obs_hotkey_unregister(addChapterHotkey);
 	obs_hotkey_pair_unregister(replayBufHotkeys);

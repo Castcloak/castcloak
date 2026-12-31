@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Veilcast chat overlay</title>
+<link rel="stylesheet" href="overlay.css">
+<style>
+body { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 8px; }
+p { flex: none; padding: 8px 14px; border-radius: 6px; background: rgba(11, 17, 19, .82); font-size: 22px; line-height: 1.35; overflow-wrap: anywhere; }
+i { display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; }
+b { margin-right: 10px; }
+</style>
+<script>
+// Messages come from the chat panel of the app, which has already removed likely scams.
+// New lines appear together, not one by one: text that keeps changing cannot be checked in time and makes the stream stutter.
+const waiting = [];
+window.addEventListener('veilcastChat', event => { waiting.push(event.detail); if (waiting.length > 14) waiting.shift(); });
+setInterval(() => {
+  for (const m of waiting.splice(0)) {
+    const line = document.createElement('p');
+    const dot = document.createElement('i'), name = document.createElement('b');
+    dot.style.background = m.platformColor; name.style.color = m.color; name.textContent = m.author;
+    line.append(dot, name, m.text);
+    document.body.append(line);
+    setTimeout(() => line.remove(), 60000);
+  }
+  while (document.body.children.length > 14) document.body.firstElementChild.remove();
+}, 800);
+</script>

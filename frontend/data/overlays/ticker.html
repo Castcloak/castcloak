@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Veilcast price ticker</title>
+<link rel="stylesheet" href="overlay.css">
+<style>
+body { display: flex; align-items: stretch; background: var(--surface); border-top: 2px solid var(--line); }
+#track { display: flex; flex: 1; justify-content: space-evenly; }
+.coin { display: flex; align-items: center; gap: 14px; font-size: 26px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.coin b { font-weight: 700; }
+.price { font-weight: 600; }
+.change { font-size: 22px; font-weight: 600; color: var(--muted); }
+.change.up { color: var(--up); }
+.change.down { color: var(--down); }
+.coin.stale .price, .coin.stale .change { color: var(--muted); }
+#source { align-self: center; padding: 0 24px; font-size: 17px; color: var(--muted); }
+</style>
+<div id="track"></div>
+<div id="source"></div>
+<script>
+// ?coins=BTC,ETH&market=binance|upbit   Prices come straight from the exchange's public feed.
+const query = new URLSearchParams(location.search);
+const market = query.get('market') === 'upbit' ? 'upbit' : 'binance';
+const coins = (query.get('coins') || 'BTC,ETH,SOL').toUpperCase().split(',').map(c => c.trim()).filter(c => /^[A-Z0-9]{2,10}$/.test(c)).slice(0, 8);
+const sign = market === 'upbit' ? '₩' : '$';
+document.getElementById('source').textContent = market === 'upbit' ? 'Upbit · KRW' : 'Binance · USDT';
+
+const rows = {};
+for (const coin of coins) {
+  const el = document.createElement('div');
+  el.className = 'coin stale';
+  const [name, price, change] = ['b', 'span', 'span'].map(tag => el.appendChild(document.createElement(tag)));
+  name.textContent = coin; price.className = 'price'; change.className = 'change'; price.textContent = '—';
+  document.getElementById('track').append(el);
+  rows[coin] = { el, price, change, seen: 0 };
+}
+
+function format(value) {
+  const digits = market === 'upbit' ? (value >= 100 ? 0 : value >= 1 ? 2 : 4) : value >= 1000 ? 0 : value >= 1 ? 2 : value >= .01 ? 4 : 8;
+  return sign + value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function show(coin, price, percent) {
+  const row = rows[coin];
+  if (!row || !(price > 0) || !isFinite(percent)) return;
+  row.seen = Date.now();
+  row.el.classList.remove('stale');
+  row.price.textContent = format(price);
+  row.change.textContent = (percent > 0 ? '▲ ' : percent < 0 ? '▼ ' : '') + Math.abs(percent).toFixed(2) + '%';
+  row.change.className = 'change ' + (percent > 0 ? 'up' : percent < 0 ? 'down' : '');
+}
+// An old price on a live stream misleads viewers, so it disappears instead.
+setInterval(() => {
+  for (const row of Object.values(rows))
+    if (row.seen && Date.now() - row.seen > 60000) { row.seen = 0; row.el.classList.add('stale'); row.price.textContent = '—'; row.change.textContent = ''; }
+}, 5000);
+
+let wait = 1000;
+function connect() {
+  const socket = new WebSocket(market === 'upbit' ? 'wss://api.upbit.com/websocket/v1'
+    : 'wss://data-stream.binance.vision/stream?streams=' + coins.map(c => c.toLowerCase() + 'usdt@miniTicker').join('/'));
+  socket.onopen = () => {
+    if (market === 'upbit') socket.send(JSON.stringify([{ ticket: 'veilcast' }, { type: 'ticker', codes: coins.map(c => 'KRW-' + c) }]));
+  };
+  socket.onmessage = async event => {
+    wait = 1000;
+    const data = JSON.parse(typeof event.data === 'string' ? event.data : await event.data.text());
+    if (market === 'upbit') { if (data.code) show(data.code.slice(4), data.trade_price, data.signed_change_rate * 100); }
+    else if (data.data) show(data.data.s.slice(0, -4), +data.data.c, (data.data.c / data.data.o - 1) * 100);
+  };
+  const alive = market === 'upbit' ? setInterval(() => socket.readyState === 1 && socket.send('PING'), 60000) : 0;
+  socket.onclose = () => { clearInterval(alive); setTimeout(connect, wait); wait = Math.min(wait * 2, 30000); };
+}
+if (coins.length) connect();
+</script>

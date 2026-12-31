@@ -242,7 +242,7 @@ fail:
 
 /* ------------------------------------------------------------------------- */
 
-static void draw_texture(gs_texture_t *target, gs_texture_t *source, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+static void draw_texture(gs_texture_t *target, gs_texture_t *source, int x, int y, uint32_t w, uint32_t h)
 {
 	const uint32_t cx = gs_texture_get_width(target), cy = gs_texture_get_height(target);
 	gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_DEFAULT);
@@ -278,12 +278,13 @@ static void draw_shield(gs_texture_t *target)
 	bfree(path);
 	if (!image)
 		return; /* the plain colour is still a shield */
+	/* covers the whole picture, so a vertical one shows the middle part */
 	uint32_t w = cx, h = w * gs_texture_get_height(image) / gs_texture_get_width(image);
-	if (h > cy) {
+	if (h < cy) {
 		h = cy;
 		w = h * gs_texture_get_width(image) / gs_texture_get_height(image);
 	}
-	draw_texture(target, image, (cx - w) / 2, (cy - h) / 2, w, h);
+	draw_texture(target, image, ((int)cx - (int)w) / 2, ((int)cy - (int)h) / 2, w, h);
 	gs_texture_destroy(image);
 }
 

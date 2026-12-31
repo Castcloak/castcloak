@@ -2,7 +2,7 @@
 
 usage: python e2e.py <rundir/RelWithDebInfo> <veilcast-scan checkout>
 Uses its own portable config and synthetic seed words only. Never captures the desktop."""
-import json, pathlib, random, shutil, subprocess, sys, time
+import os, json, pathlib, random, shutil, subprocess, sys, time
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -101,7 +101,7 @@ scene = dict(name='guard', current_scene='S', current_program_scene='S', scene_o
     src('sync', 'ffmpeg_source', dict(local_file=P(work/'sync.mkv'), looping=True, is_local_file=True), 255),
     src('motion', 'ffmpeg_source', dict(local_file=P(work/'motion.mkv'), looping=True, is_local_file=True)),
     src('safe', 'image_source', dict(file=P(work/'safe.png'))), src('Safe', 'scene', dict(id_counter=1, items=[item('safe', 1, True)])),
-    src('S', 'scene', dict(id_counter=4, items=[item('clean', 1, True), item('secret', 2, False), item('motion', 4, True, 640, 700), item('sync', 3, True, 1700, 860)]))],
+    src('S', 'scene', dict(id_counter=5, items=[item('clean', 1, True), item('secret', 2, False), item('motion', 4, True, 640, 700), item('sync', 3, True, 1700, 860), item('sync', 5, True, 900, 100)]))],
     modules={'scripts-tool': [dict(path=P(work/'e2e.lua'), settings={})]})
 cfg = run / ('config/obs-studio' if '--baseline' in sys.argv else 'config/veilcast')
 (cfg / 'basic/scenes').mkdir(parents=True, exist_ok=True); (cfg / 'basic/profiles/guard').mkdir(parents=True, exist_ok=True)
@@ -132,13 +132,13 @@ if stream:
     ini = cfg / 'basic/profiles/guard/basic.ini'
     ini.write_text(ini.read_text().replace('[SimpleOutput]', 'Reconnect=true\nRetryDelay=2\nMaxRetries=25\n[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3])
         + '\n[Hotkeys]\nVeilcast.HideNow={"bindings":[{"key":"OBS_KEY_F9"}]}\n')
-    # simulcast: one more server that works, and one that does not exist
+    # simulcast: one more server that works, one that does not exist, and one that gets the vertical picture
     import base64, ctypes, ctypes.wintypes as wt
     class Blob(ctypes.Structure): _fields_ = [('n', wt.DWORD), ('p', ctypes.POINTER(ctypes.c_char))]
     key = b'local-test'; buf = ctypes.create_string_buffer(key, len(key)); sealed = Blob()
     assert ctypes.windll.crypt32.CryptProtectData(ctypes.byref(Blob(len(key), buf)), None, None, None, None, 1, ctypes.byref(sealed))
     sealed = base64.b64encode(ctypes.string_at(sealed.p, sealed.n)).decode()
-    extra = [dict(id=n, platform='custom', name=n, server=f'rtmp://127.0.0.1:{port}/live', protected_key=sealed, enabled=True) for n, port in (('second', 19351), ('absent', 19352))]
+    extra = [dict(id=n, platform='custom', name=n, server=f'rtmp://127.0.0.1:{port}/live', protected_key=sealed, enabled=True, vertical=n == 'tall') for n, port in (('second', 19351), ('absent', 19352), ('tall', 19353))]
     (cfg / 'basic/profiles/guard/simulcast.json').write_text(json.dumps(dict(targets=extra)))
     began, done, events = [None], threading.Event(), []
     since = lambda: time.time() - began[0] if began[0] else 0
@@ -172,19 +172,27 @@ if stream:
             except OSError: c.close(); events.append(f'{since():.1f}s server not ready'); continue
             events.append(f'{since():.1f}s connected')
             threading.Thread(target=pump, args=(c, up, True), daemon=True).start(); threading.Thread(target=pump, args=(up, c, False), daemon=True).start()
-    servers = [subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-listen', '1', '-i', 'rtmp://127.0.0.1:19351/live/local-test', '-c', 'copy', str(work / 'seg_second.flv')], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
+    servers = [subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-listen', '1', '-i', f'rtmp://127.0.0.1:{port}/live/local-test', '-c', 'copy', str(work / f'seg_{n}.flv')], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for n, port in (('second', 19351), ('tall', 19353))]
     for t in (server, proxy): threading.Thread(target=t, daemon=True).start()
     time.sleep(1)
+live = '--live' in sys.argv
+if live:  # real server from the environment, recorded locally at the same time; use a key that is not shown to viewers
+    service = cfg / 'basic/profiles/guard/service.json'
+    service.write_text(json.dumps(dict(type='rtmp_custom', settings=dict(server=os.environ['VEIL_SERVER'], key=os.environ['VEIL_KEY'], use_auth=False))))
+    ini = cfg / 'basic/profiles/guard/basic.ini'
+    ini.write_text(ini.read_text().replace('[SimpleOutput]', '[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3]))
 p = subprocess.Popen([run/'bin/64bit/obs64.exe', '--portable', '--multi', '--disable-updater', '--only-bundled-plugins', '--disable-missing-files-check',
-    '--profile', 'guard', '--collection', 'guard', '--startstreaming' if stream else '--startrecording'], cwd=run/'bin/64bit')
+    '--profile', 'guard', '--collection', 'guard', *(['--startstreaming'] if stream or live else []), *([] if stream else ['--startrecording'])], cwd=run/'bin/64bit')
 time.sleep(25 if '--baseline' in sys.argv or switch else 62 if stream else 47 if '--flash' in sys.argv else 42)
 subprocess.run(['taskkill', '/PID', str(p.pid)], capture_output=True)
 try: p.wait(8)
 except subprocess.TimeoutExpired: p.kill(); print('note: had to force close')
 if stream:
     done.set(); time.sleep(1); [f.kill() for f in servers if f.poll() is None]; time.sleep(.5); print('network:', ', '.join(events))
+if live: service.unlink()
 log = max((cfg/'logs').glob('*.txt'), key=lambda f: f.stat().st_mtime)
-print('\n'.join(l for l in log.read_text(encoding='utf-8', errors='replace').splitlines() if 'E2E' in l or '[guard]' in l or 'lagged' in l or 'skipped' in l or 'dropped' in l or 'econnect' in l or 'simulcast' in l or 'lua' in l.lower()))
+print('\n'.join(l for l in log.read_text(encoding='utf-8', errors='replace').splitlines() if 'E2E' in l or '[guard]' in l or 'lagged' in l or 'skipped' in l or 'dropped' in l or 'econnect' in l or 'simulcast' in l or 'vertical' in l or 'lua' in l.lower()))
 recs = sorted(work.glob('seg*.flv')) if stream else [f for f in work.glob('*.mkv') if f.name not in ('sync.mkv', 'motion.mkv')]
 for rec in recs:
     if rec.stat().st_size < 10000: continue
@@ -204,7 +212,9 @@ for rec in recs:
     au = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', rec, '-f', 's16le', '-ac', '1', '-ar', '48000', '-'], capture_output=True, check=True).stdout, np.int16)
     lvl = np.abs(au[:len(au)//48*48].reshape(-1, 48).astype(int)).max(1) > 1500
     beeps = [aud0 + i/1000 for i in range(200, len(lvl)) if lvl[i] and not lvl[i-200:i].any()]
-    box = fr[:, 225:255, 435:465].mean((1, 2, 3)) > 150
+    tall = 'tall' in rec.name
+    if tall: print('picture:', subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', rec], capture_output=True, text=True).stdout.strip())
+    box = (fr[:, 35:65, 215:330] if tall else fr[:, 225:255, 435:465]).mean((1, 2, 3)) > 150
     flashes = [pts[i] for i in range(1, len(box)) if pts[i] - pts[i-1] < 1.5/fps and box[i] and not box[i-1] and clean[i-1] and clean[i]]
     off = [min((b - f for b in beeps), key=abs) * 1000 for f in flashes] if beeps else []
     print('audio minus video (ms):', [round(o) for o in off])

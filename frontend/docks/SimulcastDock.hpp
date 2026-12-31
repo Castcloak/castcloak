@@ -15,7 +15,7 @@ class SimulcastDock : public QFrame {
 	Q_OBJECT
 
 public:
-	explicit SimulcastDock(QWidget *parent = nullptr);
+	SimulcastDock(VerticalCanvas *vertical, QWidget *parent = nullptr);
 
 private:
 	struct Row {
@@ -28,6 +28,7 @@ private:
 	void refresh();
 	void edit(Simulcast::Target target);
 
+	VerticalCanvas *vertical;
 	Simulcast *simulcast;
 	QVBoxLayout *rows;
 	QLabel *upload;

@@ -87,6 +87,9 @@ void OBSBasic::on_resetDocks_triggered(bool force)
 	ui->mixerDock->setVisible(true);
 	ui->transitionsDock->setVisible(true);
 	simulcastDock->setVisible(true);
+	verticalDock->setVisible(true);
+	chatDock->setVisible(true);
+	chatDock->raise();
 	controlsDock->setVisible(true);
 	statsDock->setVisible(false);
 	statsDock->setFloating(true);
@@ -98,6 +101,7 @@ void OBSBasic::on_resetDocks_triggered(bool force)
 
 	int sideDockWidth = std::min(width() * 30 / 100, 280);
 	resizeDocks({ui->scenesDock, ui->sourcesDock}, {sideDockWidth, sideDockWidth}, Qt::Horizontal);
+	resizeDocks({chatDock}, {sideDockWidth}, Qt::Horizontal);
 
 	activateWindow();
 }
@@ -117,6 +121,8 @@ void OBSBasic::on_lockDocks_toggled(bool lock)
 	ui->mixerDock->setFeatures(mainFeatures);
 	ui->transitionsDock->setFeatures(mainFeatures);
 	simulcastDock->setFeatures(features);
+	verticalDock->setFeatures(features);
+	chatDock->setFeatures(features);
 	controlsDock->setFeatures(mainFeatures);
 	statsDock->setFeatures(features);
 
@@ -205,6 +211,8 @@ bool OBSBasic::IsDockObjectNameUsed(const QString &name)
 	     << "mixerDock"
 	     << "transitionsDock"
 	     << "simulcastDock"
+	     << "verticalDock"
+	     << "chatDock"
 	     << "controlsDock"
 	     << "statsDock";
 	list << extraDockNames;

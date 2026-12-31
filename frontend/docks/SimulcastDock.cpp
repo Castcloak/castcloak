@@ -28,13 +28,14 @@ struct Platform {
 	const char *keyPage;
 };
 
-/* Servers and key pages as listed in plugins/rtmp-services/data/services.json. Kick gives every channel its own
- * server address, so there is nothing to fill in. */
+/* Servers and key pages as listed in plugins/rtmp-services/data/services.json. Kick and TikTok give
+ * every channel its own server address, so there is nothing to fill in. */
 const Platform platforms[] = {
 	{"youtube", "YouTube", "rtmps://a.rtmps.youtube.com:443/live2", "https://www.youtube.com/live_dashboard"},
 	{"twitch", "Twitch", "rtmp://live.twitch.tv/app", "https://dashboard.twitch.tv/settings/stream"},
 	{"chzzk", "CHZZK", "rtmp://global-rtmp.lip2.navercorp.com:8080/relay", "https://studio.chzzk.naver.com/setting"},
 	{"soop", "SOOP", "rtmp://stream.soop.live/app/", nullptr},
+	{"tiktok", "TikTok", "", "https://livecenter.tiktok.com/producer"},
 	{"kick", "Kick", "", "https://dashboard.kick.com/channel/stream"},
 	{"custom", nullptr, "", nullptr},
 };
@@ -80,7 +81,10 @@ int ConfiguredKbps()
 }
 } // namespace
 
-SimulcastDock::SimulcastDock(QWidget *parent) : QFrame(parent), simulcast(new Simulcast(this))
+SimulcastDock::SimulcastDock(VerticalCanvas *vertical, QWidget *parent)
+	: QFrame(parent),
+	  vertical(vertical),
+	  simulcast(new Simulcast(vertical, this))
 {
 	setObjectName("simulcastFrame");
 	auto layout = new QVBoxLayout(this);
@@ -141,7 +145,7 @@ void SimulcastDock::rebuild()
 
 		auto text = new QVBoxLayout;
 		text->setSpacing(0);
-		auto name = new QLabel(target.name, frame);
+		auto name = new QLabel(target.vertical ? target.name + "  9:16" : target.name, frame);
 		name->setObjectName("simulcastName");
 		name->setTextFormat(Qt::PlainText);
 		Row row{new QLabel(frame), new QLabel(frame)};
@@ -182,9 +186,9 @@ void SimulcastDock::rebuild()
 
 void SimulcastDock::refresh()
 {
-	int enabled = 0;
+	int horizontal = 0, upright = 0;
 	for (const Simulcast::Target &target : simulcast->targets()) {
-		enabled += target.enabled;
+		(target.vertical ? upright : horizontal) += target.enabled;
 		auto it = shown.find(target.id);
 		if (it == shown.end())
 			continue;
@@ -224,10 +228,11 @@ void SimulcastDock::refresh()
 		SetClass(row.detail, style);
 		SetClass(row.dot, style);
 	}
-	const int kbps = enabled ? ConfiguredKbps() : 0;
+	const int main = horizontal + upright ? ConfiguredKbps() : 0;
+	const int kbps = main ? main * (horizontal + 1) + (vertical->settings().bitrate + 160) * upright : 0;
 	upload->setVisible(kbps > 0);
 	if (kbps > 0)
-		upload->setText(QTStr("Simulcast.Upload").arg(kbps * (enabled + 1) / 1000.0, 0, 'f', 1));
+		upload->setText(QTStr("Simulcast.Upload").arg(kbps / 1000.0, 0, 'f', 1));
 }
 
 void SimulcastDock::edit(Simulcast::Target target)
@@ -243,6 +248,10 @@ void SimulcastDock::edit(Simulcast::Target target)
 	auto platform = new QComboBox(&dialog);
 	for (const Platform &entry : platforms)
 		platform->addItem(entry.name ? QString::fromUtf8(entry.name) : QTStr("Simulcast.Custom"), entry.id);
+	auto picture = new QComboBox(&dialog);
+	picture->addItem(QTStr("Simulcast.Dialog.Horizontal"));
+	picture->addItem(QTStr("Simulcast.Dialog.Vertical"));
+	picture->setCurrentIndex(target.vertical);
 	auto name = new QLineEdit(target.name, &dialog);
 	auto server = new QLineEdit(target.server, &dialog);
 	auto key = new QLineEdit(target.key, &dialog);
@@ -252,6 +261,7 @@ void SimulcastDock::edit(Simulcast::Target target)
 	keyLine->addWidget(key, 1);
 	keyLine->addWidget(keyPage);
 	form->addRow(QTStr("Simulcast.Dialog.Platform"), platform);
+	form->addRow(QTStr("Simulcast.Dialog.Picture"), picture);
 	form->addRow(QTStr("Simulcast.Dialog.Name"), name);
 	form->addRow(QTStr("Simulcast.Dialog.Server"), server);
 	form->addRow(QTStr("Simulcast.Dialog.Key"), keyLine);
@@ -273,7 +283,7 @@ void SimulcastDock::edit(Simulcast::Target target)
 			name->setText(entry.name ? QString::fromUtf8(entry.name) : QString());
 			server->setText(entry.server);
 		}
-		server->setPlaceholderText(QTStr(strcmp(entry.id, "kick") == 0 ? "Simulcast.Dialog.KickServer"
+		server->setPlaceholderText(QTStr(entry.id != std::string_view("custom") ? "Simulcast.Dialog.KickServer"
 										: "Simulcast.Dialog.AnyServer"));
 		keyPage->setVisible(entry.keyPage != nullptr);
 	};
@@ -322,6 +332,7 @@ void SimulcastDock::edit(Simulcast::Target target)
 		target.name = name->text().trimmed();
 		target.server = url;
 		target.key = secret;
+		target.vertical = picture->currentIndex() == 1;
 		simulcast->put(target);
 		dialog.accept();
 	});

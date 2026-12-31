@@ -792,39 +792,8 @@ bool OBSApp::InitLocale()
 
 	bool defaultLang = astrcmpi(lang, DEFAULT_LANG) == 0;
 
-	if (userLocale && defaultLang) {
-		return true;
-	}
-
-	if (!userLocale && defaultLang) {
-		for (auto &locale_ : GetPreferredLocales()) {
-			if (locale_ == lang) {
-				return true;
-			}
-
-			stringstream file;
-			file << "locale/" << locale_ << ".ini";
-
-			string path;
-			if (!GetDataFilePath(file.str().c_str(), path)) {
-				continue;
-			}
-
-			if (!text_lookup_add(textLookup, path.c_str())) {
-				continue;
-			}
-
-			blog(LOG_INFO, "Using preferred locale '%s'", locale_.c_str());
-			locale = locale_;
-
-			// set application default locale to the new chosen one
-			if (!locale.empty()) {
-				QLocale::setDefault(QLocale(QString::fromStdString(locale).replace('-', '_')));
-			}
-
-			return true;
-		}
-
+	/* English is the default everywhere; other languages are a choice in the settings. */
+	if (defaultLang) {
 		return true;
 	}
 

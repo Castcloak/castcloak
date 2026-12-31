@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Veilcast notice</title>
+<link rel="stylesheet" href="overlay.css">
+<style>
+body { display: flex; align-items: flex-end; }
+p { padding: 10px 18px; border-radius: 6px; background: var(--surface); font-size: 22px; line-height: 1.35; }
+</style>
+<p id="text"></p>
+<script>document.getElementById('text').textContent = new URLSearchParams(location.search).get('text') || '';</script>

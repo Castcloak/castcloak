@@ -1,1 +1,12 @@
-target_sources(obs-studio PRIVATE docks/OBSDock.cpp docks/OBSDock.hpp docks/SimulcastDock.cpp docks/SimulcastDock.hpp)
+target_sources(
+  obs-studio
+  PRIVATE
+    docks/ChatDock.cpp
+    docks/ChatDock.hpp
+    docks/OBSDock.cpp
+    docks/OBSDock.hpp
+    docks/SimulcastDock.cpp
+    docks/SimulcastDock.hpp
+    docks/VerticalDock.cpp
+    docks/VerticalDock.hpp
+)
