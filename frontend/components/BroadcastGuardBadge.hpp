@@ -1,18 +1,25 @@
 #pragma once
 
-#include <QLabel>
-#include <QTimer>
+#include <obs.h>
 
-/** Always-visible label that says whether checked video is going out. Colours come from the theme class. */
-class BroadcastGuardBadge : public QLabel {
+#include <QTimer>
+#include <QWidget>
+
+class QLabel;
+class QPushButton;
+
+/** Shows what the broadcast guard is doing right now, next to a button that hides the picture at once. */
+class BroadcastGuardBadge : public QWidget {
 	Q_OBJECT
 
 public:
-	explicit BroadcastGuardBadge(QWidget *parent);
+	explicit BroadcastGuardBadge(QWidget *parent = nullptr);
 
 private:
 	void refresh();
 
+	QPushButton *hide;
+	QLabel *badge;
 	QTimer timer;
 	int shown = -1;
 };

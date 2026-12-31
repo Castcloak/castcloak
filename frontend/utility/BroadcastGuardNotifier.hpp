@@ -28,5 +28,6 @@ private:
 	Phase phase = Phase::Watching;
 	OBSSource target;
 	QString reason;
+	bool manual = false;
 	QPointer<QMessageBox> box;
 };

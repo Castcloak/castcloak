@@ -17,6 +17,8 @@ static QString RuleText(const QByteArray &rule)
 		return QTStr("BroadcastGuard.Rule.Window");
 	if (rule == "process-name")
 		return QTStr("BroadcastGuard.Rule.Process");
+	if (rule == "manual")
+		return QTStr("BroadcastGuard.Rule.Manual");
 	return QTStr("BroadcastGuard.Rule.Key");
 }
 
@@ -56,7 +58,9 @@ void BroadcastGuardNotifier::showBox(const QString &text, const QString &button,
 	box = new QMessageBox(QMessageBox::Warning, QTStr("BroadcastGuard.Title"), text, QMessageBox::NoButton, window);
 	box->setAttribute(Qt::WA_DeleteOnClose);
 	box->setWindowFlag(Qt::WindowStaysOnTopHint);
-	box->setInformativeText(QTStr("BroadcastGuard.Reason").arg(reason) + "\n\n" + QTStr("BroadcastGuard.Advice"));
+	box->setInformativeText(manual ? reason
+				       : QTStr("BroadcastGuard.Reason").arg(reason) + "\n\n" +
+						 QTStr("BroadcastGuard.Advice"));
 	QPushButton *action = box->addButton(button, QMessageBox::AcceptRole);
 	/* Not reachable by keyboard focus, so a stray Enter or Space cannot resume the broadcast. */
 	action->setAutoDefault(false);
@@ -77,9 +81,11 @@ void BroadcastGuardNotifier::poll()
 		if (!blocked)
 			return;
 		reason = RuleText(rule);
-		phase = startSwitch() ? Phase::Switching : Phase::Blocked;
+		/* The user hid the picture on purpose, so nothing may bring it back on its own. */
+		manual = strcmp(rule, "manual") == 0;
+		phase = !manual && startSwitch() ? Phase::Switching : Phase::Blocked;
 		if (phase == Phase::Blocked)
-			showBox(QTStr("BroadcastGuard.Text"), QTStr("BroadcastGuard.Resume"), true);
+			showBox(QTStr(manual ? "BroadcastGuard.ManualText" : "BroadcastGuard.Text"), QTStr("BroadcastGuard.Resume"), true);
 		return;
 
 	case Phase::Switching:
@@ -98,7 +104,7 @@ void BroadcastGuardNotifier::poll()
 			if (box)
 				box->close();
 		} else if (!box) {
-			showBox(QTStr("BroadcastGuard.Text"), QTStr("BroadcastGuard.Resume"), true);
+			showBox(QTStr(manual ? "BroadcastGuard.ManualText" : "BroadcastGuard.Text"), QTStr("BroadcastGuard.Resume"), true);
 		}
 		return;
 	}

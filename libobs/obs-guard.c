@@ -147,6 +147,21 @@ static void set_blocked(const char *reason, long epoch)
 	ReleaseSRWLockExclusive(&status_lock);
 }
 
+bool obs_guard_block(void)
+{
+	AcquireSRWLockExclusive(&status_lock);
+	const bool active = os_gettime_ns() - status_time <= 2 * GAP_NS;
+	const bool changed = active && !status_blocked;
+	if (changed) {
+		status_blocked = true;
+		strncpy_s(status_reason, sizeof(status_reason), "manual", _TRUNCATE);
+	}
+	ReleaseSRWLockExclusive(&status_lock);
+	if (changed)
+		blog(LOG_INFO, "[guard] output blocked: manual");
+	return active;
+}
+
 static bool update_status(bool waiting)
 {
 	AcquireSRWLockExclusive(&status_lock);

@@ -2,14 +2,35 @@
 
 #include <OBSApp.hpp>
 
+#include <QCoreApplication>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
 #include <QStyle>
 
 #include "moc_BroadcastGuardBadge.cpp"
 
-BroadcastGuardBadge::BroadcastGuardBadge(QWidget *parent) : QLabel(parent)
+BroadcastGuardBadge::BroadcastGuardBadge(QWidget *parent)
+	: QWidget(parent),
+	  hide(new QPushButton(QTStr("BroadcastGuard.HideNow"), this)),
+	  badge(new QLabel(this))
 {
-	setObjectName("guardBadge");
-	setToolTip(QTStr("BroadcastGuard.Status.Tip"));
+	auto layout = new QHBoxLayout(this);
+	layout->setContentsMargins(0, 4, 8, 4);
+	layout->setSpacing(8);
+	layout->addWidget(hide);
+	layout->addWidget(badge);
+	hide->setObjectName("guardHide");
+	hide->setToolTip(QTStr("BroadcastGuard.HideNow.Tip"));
+	hide->setFocusPolicy(Qt::NoFocus);
+	/* Keeps the window from shifting when the button appears. */
+	QSizePolicy policy = hide->sizePolicy();
+	policy.setRetainSizeWhenHidden(true);
+	hide->setSizePolicy(policy);
+	connect(hide, &QPushButton::clicked, this, [] { obs_guard_block(); });
+	badge->setObjectName("guardBadge");
+	badge->setToolTip(QTStr("BroadcastGuard.Status.Tip"));
 	connect(&timer, &QTimer::timeout, this, &BroadcastGuardBadge::refresh);
 	timer.start(100);
 	refresh();
@@ -40,9 +61,13 @@ void BroadcastGuardBadge::refresh()
 		style = "guard-blocked";
 		break;
 	}
-	setText(QTStr(text));
-	setProperty("class", style);
-	this->style()->unpolish(this);
-	this->style()->polish(this);
+	badge->setText(QTStr(text));
+	badge->setProperty("class", style);
+	badge->style()->unpolish(badge);
+	badge->style()->polish(badge);
+	this->hide->setVisible(state == OBS_GUARD_CLEAR || state == OBS_GUARD_WAITING);
 	adjustSize();
+	/* The menu bar only places its corner widget again when told to. */
+	if (parentWidget())
+		QCoreApplication::postEvent(parentWidget(), new QEvent(QEvent::LayoutRequest));
 }

@@ -476,6 +476,12 @@ struct obs_guard;
 EXPORT gs_texture_t *obs_guard_texture(struct obs_guard **guard, gs_texture_t *texture);
 EXPORT void obs_guard_free(struct obs_guard *guard);
 
+/**
+ * Raises the shield at once, for something the user wants hidden that no rule knows. Frames that are still held
+ * back are dropped too. Returns false when nothing is being sent or recorded.
+ */
+EXPORT bool obs_guard_block(void);
+
 /** Lifts a block. Only frames rendered after this call can go out, and only once they pass the scan. */
 EXPORT void obs_guard_acknowledge(void);
 

@@ -160,6 +160,15 @@ void OBSBasic::CreateHotkeys()
 								Str("Basic.Main.ForceStopStreaming"), cb, this);
 	LoadHotkey(forceStreamingStopHotkey, "OBSBasic.ForceStopStreaming");
 
+	hideNowHotkey = obs_hotkey_register_frontend(
+		"Veilcast.HideNow", Str("BroadcastGuard.HideNow"),
+		[](void *, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
+			if (pressed)
+				obs_guard_block();
+		},
+		nullptr);
+	LoadHotkey(hideNowHotkey, "Veilcast.HideNow");
+
 	recordingHotkeys = obs_hotkey_pair_register_frontend(
 		"OBSBasic.StartRecording", Str("Basic.Main.StartRecording"), "OBSBasic.StopRecording",
 		Str("Basic.Main.StopRecording"),
@@ -319,6 +328,7 @@ void OBSBasic::ClearHotkeys()
 	obs_hotkey_pair_unregister(streamingHotkeys);
 	obs_hotkey_pair_unregister(recordingHotkeys);
 	obs_hotkey_pair_unregister(pauseHotkeys);
+	obs_hotkey_unregister(hideNowHotkey);
 	obs_hotkey_unregister(splitFileHotkey);
 	obs_hotkey_unregister(addChapterHotkey);
 	obs_hotkey_pair_unregister(replayBufHotkeys);
