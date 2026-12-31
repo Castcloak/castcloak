@@ -605,6 +605,8 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 	if (App()->IsUpdaterDisabled()) {
 		ui->updateSettingsGroupBox->hide();
 	}
+	ui->updateChannelLabel->hide();
+	ui->updateChannelBox->hide();
 #endif
 
 	// Remove the Advanced Audio section if monitoring is not supported, as the monitoring device selection is the only item in the group box.

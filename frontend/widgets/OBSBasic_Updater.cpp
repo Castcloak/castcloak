@@ -22,7 +22,14 @@
 #include <dialogs/OBSWhatsNew.hpp>
 
 #ifdef _WIN32
-#include <utility/AutoUpdateThread.hpp>
+#include <dialogs/OBSUpdate.hpp>
+#include <utility/UpdateThread.hpp>
+
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QProcess>
+#include <QProgressDialog>
 #endif
 #ifdef ENABLE_SPARKLE_UPDATER
 #include <utility/MacUpdateThread.hpp>
@@ -38,8 +45,10 @@
 #endif
 #include <qt-wrappers.hpp>
 
+#include "ui-config.h"
+
 #ifdef _WIN32
-#define UPDATE_CHECK_INTERVAL (60 * 60 * 24 * 4) /* 4 days */
+#define UPDATE_CHECK_INTERVAL (60 * 60 * 24)
 #endif
 
 struct QCef;
@@ -184,13 +193,6 @@ void OBSBasic::TimedCheckForUpdates()
 	CheckForUpdates(false);
 #elif _WIN32
 	long long lastUpdate = config_get_int(App()->GetAppConfig(), "General", "LastUpdateCheck");
-	uint32_t lastVersion = config_get_int(App()->GetAppConfig(), "General", "LastVersion");
-
-	if (lastVersion < LIBOBS_API_VER) {
-		lastUpdate = 0;
-		config_set_int(App()->GetAppConfig(), "General", "LastUpdateCheck", 0);
-	}
-
 	long long t = (long long)time(nullptr);
 	long long secs = t - lastUpdate;
 
@@ -204,13 +206,34 @@ void OBSBasic::CheckForUpdates(bool manualUpdate)
 {
 #if _WIN32
 	ui->actionCheckForUpdates->setEnabled(false);
-	ui->actionRepair->setEnabled(false);
 
 	if (updateCheckThread && updateCheckThread->isRunning()) {
 		return;
 	}
-	updateCheckThread.reset(new AutoUpdateThread(manualUpdate));
-	updateCheckThread->start();
+	auto *thread = new UpdateCheckThread;
+	connect(
+		thread, &UpdateCheckThread::Result, this,
+		[this, manualUpdate](const UpdateInfo &info, const QString &error) {
+			if (isClosing()) {
+				return;
+			}
+			ui->actionCheckForUpdates->setEnabled(true);
+			if (error.isEmpty()) {
+				config_set_int(App()->GetAppConfig(), "General", "LastUpdateCheck", time(nullptr));
+				config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+			}
+			if (info.build) {
+				OfferUpdate(info, manualUpdate);
+			} else if (manualUpdate && error.isEmpty()) {
+				OBSMessageBox::information(this, QTStr("Updater.NoUpdatesAvailable.Title"),
+							   QTStr("Updater.NoUpdatesAvailable.Text"));
+			} else if (manualUpdate) {
+				OBSMessageBox::warning(this, QTStr("Update.CheckFailed"), error);
+			}
+		},
+		Qt::QueuedConnection);
+	updateCheckThread.reset(thread);
+	thread->start();
 #elif defined(ENABLE_SPARKLE_UPDATER)
 	ui->actionCheckForUpdates->setEnabled(false);
 
@@ -226,6 +249,93 @@ void OBSBasic::CheckForUpdates(bool manualUpdate)
 	UNUSED_PARAMETER(manualUpdate);
 #endif
 }
+
+#ifdef _WIN32
+void OBSBasic::OfferUpdate(const UpdateInfo &info, bool manualUpdate)
+{
+	/* A window in the middle of a stream would end up on the stream. */
+	if (!manualUpdate &&
+	    (Active() || config_get_int(App()->GetAppConfig(), "General", "SkipUpdateBuild") == info.build)) {
+		return;
+	}
+
+	OBSUpdate dialog(this, manualUpdate,
+			 QStringLiteral("<h3>Veilcast %1</h3><p>%2</p>")
+				 .arg(info.version.toHtmlEscaped(),
+				      info.notes.toHtmlEscaped().replace("\n", "<br>")));
+	const int choice = dialog.exec();
+	if (choice == OBSUpdate::Skip) {
+		config_set_int(App()->GetAppConfig(), "General", "SkipUpdateBuild", info.build);
+		config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+	}
+	if (choice != OBSUpdate::Yes) {
+		return;
+	}
+	if (Active()) {
+		OBSMessageBox::warning(this, QTStr("Updater.Title"), QTStr("Update.StopFirst"));
+		return;
+	}
+	/* bin/64bit is two levels below the folder that holds the uninstaller. */
+	if (!QFile::exists(QCoreApplication::applicationDirPath() + "/../../unins000.exe")) {
+		QDesktopServices::openUrl(QUrl(VEILCAST_SITE));
+		return;
+	}
+	DownloadUpdate(info);
+}
+
+void OBSBasic::DownloadUpdate(const UpdateInfo &info)
+{
+	char folder[512];
+	if (GetAppConfigPath(folder, sizeof(folder), "veilcast/updates") <= 0) {
+		return;
+	}
+	QDir().mkpath(QT_UTF8(folder));
+	const QString installer = QDir(QT_UTF8(folder)).filePath("Veilcast-setup.exe");
+
+	/* Modal, so that no stream can start before the app closes itself. */
+	QProgressDialog progress(QTStr("Update.Downloading").arg(info.version), QTStr("Cancel"), 0, 101, this);
+	progress.setWindowTitle(QTStr("Updater.Title"));
+	progress.setWindowModality(Qt::WindowModal);
+	progress.setMinimumDuration(0);
+	progress.setAutoClose(false);
+
+	auto *thread = new UpdateDownloadThread(info, installer);
+	updateCheckThread->wait();
+	updateCheckThread.reset(thread);
+	QString error;
+	connect(thread, &UpdateDownloadThread::Progress, &progress, &QProgressDialog::setValue, Qt::QueuedConnection);
+	connect(&progress, &QProgressDialog::canceled, thread, [thread] { thread->requestInterruption(); });
+	connect(
+		thread, &UpdateDownloadThread::Result, &progress,
+		[&](const QString &text) {
+			error = text;
+			progress.done(0);
+		},
+		Qt::QueuedConnection);
+	thread->start();
+	progress.exec();
+
+	const bool cancelled = progress.wasCanceled();
+	thread->requestInterruption();
+	thread->wait();
+	if (isClosing() || cancelled) {
+		QFile::remove(installer);
+		return;
+	}
+	if (!error.isEmpty()) {
+		OBSMessageBox::warning(this, QTStr("Update.DownloadFailed"), error);
+		return;
+	}
+
+	/* The installer waits until this process is gone and then starts the new version. */
+	if (!QProcess::startDetached(installer, {"/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH"})) {
+		OBSMessageBox::warning(this, QTStr("Update.DownloadFailed"), QTStr("Updater.FailedToLaunch"));
+		return;
+	}
+	blog(LOG_INFO, "Update: installing %s", QT_TO_UTF8(info.version));
+	close();
+}
+#endif
 
 void OBSBasic::MacBranchesFetched(const QString &branch, bool manualUpdate)
 {

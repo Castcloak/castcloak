@@ -37,7 +37,6 @@
 #include <dialogs/OBSRemux.hpp>
 #include <settings/OBSBasicSettings.hpp>
 #ifdef _WIN32
-#include <utility/AutoUpdateThread.hpp>
 #endif
 #include <utility/RemoteTextThread.hpp>
 #if defined(_WIN32) || defined(WHATSNEW_ENABLED)
@@ -113,12 +112,6 @@ void OBSBasic::CreateFiltersWindow(obs_source_t *source)
 	filters = new OBSBasicFilters(this, source);
 	filters->Init();
 	filters->setAttribute(Qt::WA_DeleteOnClose, true);
-}
-
-void OBSBasic::updateCheckFinished()
-{
-	ui->actionCheckForUpdates->setEnabled(true);
-	ui->actionRepair->setEnabled(true);
 }
 
 void OBSBasic::ResetUI()
@@ -376,17 +369,6 @@ void OBSBasic::on_actionCheckForUpdates_triggered()
 
 void OBSBasic::on_actionRepair_triggered()
 {
-#if defined(_WIN32)
-	ui->actionCheckForUpdates->setEnabled(false);
-	ui->actionRepair->setEnabled(false);
-
-	if (updateCheckThread && updateCheckThread->isRunning()) {
-		return;
-	}
-
-	updateCheckThread.reset(new AutoUpdateThread(false, true));
-	updateCheckThread->start();
-#endif
 }
 
 void OBSBasic::on_actionRestartSafe_triggered()

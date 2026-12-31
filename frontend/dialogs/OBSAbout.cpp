@@ -8,6 +8,7 @@
 #include <json11.hpp>
 
 #include "moc_OBSAbout.cpp"
+#include "ui-config.h"
 
 using namespace json11;
 
@@ -27,9 +28,7 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
 		bitness = " (64 bit)";
 	}
 
-	QString ver = obs_get_version_string();
-
-	ui->version->setText(ver + bitness);
+	ui->version->setText(QStringLiteral(VEILCAST_VERSION " (OBS Studio %1)").arg(obs_get_version_string()) + bitness);
 
 	ui->contribute->setText(QTStr("About.Contribute"));
 

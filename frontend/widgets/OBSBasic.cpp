@@ -374,7 +374,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	installEventFilter(shortcutFilter);
 
 	stringstream name;
-	name << "Veilcast " << App()->GetVersionString();
+	name << "Veilcast " VEILCAST_VERSION " based on OBS Studio " << App()->GetVersionString();
 	blog(LOG_INFO, "%s", name.str().c_str());
 	blog(LOG_INFO, "---------------------------------");
 
@@ -922,7 +922,7 @@ void OBSBasic::OBSInit()
 	ui->menubar->setCornerWidget(new BroadcastGuardBadge(ui->menubar), Qt::TopRightCorner);
 	/* These talk to servers of the OBS Project, which does not support this app. */
 	for (QAction *action : {ui->actionUploadCurrentLog, ui->actionUploadLastLog, ui->actionUploadLastCrashLog,
-				ui->actionCheckForUpdates, ui->actionRepair, ui->actionShowWhatsNew,
+				ui->actionRepair, ui->actionShowWhatsNew,
 				ui->actionReleaseNotes, ui->actionHelpPortal, ui->actionWebsite, ui->actionDiscord}) {
 		if (action)
 			action->setVisible(false);
@@ -1337,6 +1337,7 @@ void OBSBasic::applicationShutdown() noexcept
 #endif
 
 	if (updateCheckThread && updateCheckThread->isRunning()) {
+		updateCheckThread->requestInterruption();
 		updateCheckThread->wait();
 	}
 
@@ -1911,6 +1912,7 @@ void OBSBasic::closeWindow()
 		whatsNewInitThread->wait();
 	}
 	if (updateCheckThread) {
+		updateCheckThread->requestInterruption();
 		updateCheckThread->wait();
 	}
 	if (logUploadThread) {

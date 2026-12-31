@@ -1,20 +1,30 @@
-# Makes a zip that runs on a PC without a development setup.
-# usage: package-windows.ps1 -Scanner <veilcast-scan.exe> -Version 0.1.0-beta1
-param([Parameter(Mandatory)][string]$Scanner, [Parameter(Mandatory)][string]$Version)
+# Makes the Windows installer from build_x64. The version comes from frontend/CMakeLists.txt.
+# usage: package-windows.ps1 -Scanner <veilcast-scan.exe> -Iscc <ISCC.exe of Inno Setup 6.6 or later>
+param([Parameter(Mandatory)][string]$Scanner, [Parameter(Mandatory)][string]$Iscc)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$out = "$root\release\Veilcast-$Version-windows-x64"
+if (git -C $root status --porcelain) { throw 'commit first: README.txt names the commit the binary was built from' }
+$cmake = Get-Content "$root\frontend\CMakeLists.txt" -Raw
+$version = [regex]::Match($cmake, 'set\(VEILCAST_VERSION "(.+?)"\)').Groups[1].Value
+$build = [regex]::Match($cmake, 'set\(VEILCAST_BUILD (\d+)\)').Groups[1].Value
+$out = "$root\release\Veilcast-$version-windows-x64"
 if (Test-Path $out) { throw "$out already exists" }
 cmake --install "$root\build_x64" --config RelWithDebInfo --prefix $out | Out-Null
 if ($LASTEXITCODE) { throw 'install failed' }
+$exe = "$out\bin\64bit\obs64.exe"
+if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'build_x64 holds another version: build again' }
 Get-ChildItem $out -Recurse -Include *.pdb, *.lib | Remove-Item
 # Without the scanner the app only ever shows the protection screen.
 Copy-Item $Scanner "$out\bin\64bit\veilcast-scan.exe"
 Copy-Item "$root\COPYING" "$out\LICENSE.txt"
 $commit = git -C $root rev-parse HEAD
-"Veilcast $Version`r`nBased on OBS Studio, GNU GPL version 2 or later. Not affiliated with the OBS Project.`r`nBuilt from commit $commit`r`nStart: bin\64bit\obs64.exe" | Set-Content "$out\README.txt" -Encoding utf8
+"Veilcast $version`r`nBased on OBS Studio, GNU GPL version 2 or later. Not affiliated with the OBS Project.`r`nSource: https://github.com/Veilcast/veilcast/tree/$commit" | Set-Content "$out\README.txt" -Encoding utf8
 $private = Get-ChildItem $out -Recurse -Include service.json, simulcast.json, user.ini, global.ini
 if ($private) { throw "settings found in the package: $private" }
-Push-Location $out; try { & "$env:SystemRoot\System32\tar.exe" -a -c -f "$out.zip" * } finally { Pop-Location }
-Get-FileHash "$out.zip" -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } | Tee-Object "$out.zip.sha256"
-"{0:N0} MB" -f ((Get-Item "$out.zip").Length / 1MB)
+# The runtime must not be older than the compiler, whose version the linker writes into the program.
+$bytes = [IO.File]::ReadAllBytes($exe)
+$runtime = $bytes[[BitConverter]::ToInt32($bytes, 0x3c) + 27]
+& $Iscc /Qp "/DVersion=$version" "/DBuild=$build" "/DRuntimeMinor=$runtime" "/DSource=$out" "/DOutput=$root\release" "$PSScriptRoot\veilcast.iss"
+if ($LASTEXITCODE) { throw 'installer failed' }
+$setup = Get-Item "$out-setup.exe"
+"{0}  {1:N0} MB  {2}" -f $setup.Name, ($setup.Length / 1MB), (Get-FileHash $setup).Hash

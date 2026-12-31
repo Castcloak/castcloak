@@ -1370,8 +1370,7 @@ bool OBSApp::IsPortableMode()
 
 bool OBSApp::IsUpdaterDisabled()
 {
-	/* The upstream updater would replace this app with official OBS Studio files. */
-	return true;
+	return opt_disable_updater;
 }
 
 bool OBSApp::IsMissingFilesCheckDisabled()

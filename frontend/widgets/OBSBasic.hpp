@@ -48,6 +48,7 @@
 
 extern volatile bool recording_paused;
 
+struct UpdateInfo;
 class ColorSelect;
 class OBSAbout;
 class OBSBasicAdvAudio;
@@ -665,7 +666,6 @@ private slots:
 	void logUploadFinished(const std::string &text, const std::string &error, OBS::LogFileType uploadType);
 
 public slots:
-	void updateCheckFinished();
 	void on_actionAdvAudioProperties_triggered();
 
 public:
@@ -1634,6 +1634,10 @@ private:
 
 	void TimedCheckForUpdates();
 	void CheckForUpdates(bool manualUpdate);
+#ifdef _WIN32
+	void OfferUpdate(const UpdateInfo &info, bool manualUpdate);
+	void DownloadUpdate(const UpdateInfo &info);
+#endif
 
 	void MacBranchesFetched(const QString &branch, bool manualUpdate);
 	void ReceivedIntroJson(const std::string &text);

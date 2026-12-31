@@ -72,8 +72,7 @@ bool opt_start_virtualcam = false;
 bool opt_minimize_tray = false;
 bool opt_allow_opengl = false;
 bool opt_always_on_top = false;
-/* The updater knows only the servers of the OBS Project and would replace Veilcast with OBS Studio. */
-bool opt_disable_updater = true;
+bool opt_disable_updater = false;
 bool opt_disable_missing_files_check = false;
 string opt_starting_collection;
 string opt_starting_profile;
@@ -827,7 +826,7 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
 static constexpr char vcRunErrorTitle[] = "Outdated Visual C++ Runtime";
 static constexpr char vcRunErrorMsg[] = "Veilcast requires a newer version of the Microsoft Visual C++ "
 					"Redistributables.\n\nYou will now be directed to the download page.";
-static constexpr char vcRunInstallerUrl[] = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+static constexpr char vcRunInstallerUrl[] = "https://aka.ms/vc14/vc_redist.x64.exe";
 
 static bool vc_runtime_outdated()
 {
@@ -835,8 +834,8 @@ static bool vc_runtime_outdated()
 	if (!get_dll_ver(L"msvcp140.dll", &ver)) {
 		return true;
 	}
-	/* Major is always 14 (hence 140.dll), so we only care about minor. */
-	if (ver.minor >= 40) {
+	/* Major is always 14 (hence 140.dll). The runtime must not be older than the compiler. */
+	if (ver.minor >= _MSC_VER - 1900) {
 		return false;
 	}
 
