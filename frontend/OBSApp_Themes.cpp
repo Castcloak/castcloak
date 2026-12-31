@@ -32,6 +32,7 @@
 #include <QMetaEnum>
 #include <QRandomGenerator>
 #include <QSet>
+#include <QStyleHints>
 #include <QTimer>
 
 using namespace std;
@@ -990,6 +991,8 @@ bool OBSApp::SetTheme(const QString &name)
 
 	const QString stylesheet = PrepareQSS(vars, contents);
 	const QPalette palette = PreparePalette(vars, defaultPalette);
+	/* Also colours the window frame. */
+	styleHints()->setColorScheme(currentTheme->isDark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 	setPalette(palette);
 	setStyleSheet(stylesheet);
 

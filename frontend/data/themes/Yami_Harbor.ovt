@@ -23,17 +23,17 @@
     --red5: #7A2228;
     --red6: #4F181D;
 
-    --grey1: #4B6B70;
-    --grey2: #3A575C;
-    --grey3: #2E484D;
-    --grey4: #24393E;
-    --grey5: #1B2D32;
-    --grey6: #142428;
-    --grey7: #0E1A1D;
-    --grey8: #091214;
+    --grey1: #50666B;
+    --grey2: #3D5055;
+    --grey3: #304146;
+    --grey4: #243237;
+    --grey5: #1B272B;
+    --grey6: #131C1F;
+    --grey7: #0B1113;
+    --grey8: #070B0C;
 
-    --white1: #EDF5F3;
-    --white5: #93A9A8;
+    --white1: #E8F0EF;
+    --white5: #8FA3A4;
 
     --border_radius: 6px;
     --border_radius_small: 4px;
@@ -44,28 +44,85 @@
     --scrollbar_size: 10px;
 }
 
+/* Korean needs its own family here, or Windows falls back to an old bitmap font. */
+QWidget {
+    font-family: 'Segoe UI', 'Malgun Gothic', 'Open Sans', sans-serif;
+}
+
 QMenuBar {
-    padding: 4px 4px 4px 4px;
+    padding: 2px 8px;
+}
+
+QMenuBar::item {
+    border-radius: 4px;
+    color: var(--text_muted);
+}
+
+QMenuBar::item:selected {
+    color: var(--text);
+    background: var(--grey5);
+}
+
+/* Panels: one quiet card each, the title is part of it */
+QDockWidget {
+    font-size: var(--font_base);
+    font-weight: 600;
+    color: var(--text);
 }
 
 QDockWidget::title {
-    background-color: transparent;
-    border: none;
-    padding: var(--padding_xlarge) var(--padding_large) var(--padding_base) var(--padding_large);
+    background-color: var(--bg_base);
+    border: 1px solid var(--grey5);
+    border-bottom: none;
+    padding: var(--padding_xlarge) var(--padding_xlarge) var(--padding_base) var(--padding_xlarge);
 }
 
+OBSDock > QWidget {
+    border-color: var(--grey5);
+}
+
+OBSDock QToolBar {
+    border-top-color: var(--grey5);
+}
+
+OBSBasicStatusBar {
+    background: transparent;
+    border-top: none;
+    margin-top: 0px;
+}
+
+StatusBarWidget > QFrame {
+    border-left-width: 0px;
+}
+
+#contextContainer {
+    background-color: var(--bg_base);
+    border: 1px solid var(--grey5);
+}
+
+/* Lists: the selection is a tint with an accent edge, so it does not compete with the main button */
+SceneTree::item:selected,
+SourceTree::item:selected,
+SceneTree::item:selected:hover,
+SourceTree::item:selected:hover {
+    color: var(--text);
+    background-color: #17302F;
+    border: 1px solid #17302F;
+    border-left: 2px solid var(--primary_lighter);
+}
+
+/* Broadcast guard */
 #guardBadge {
-    margin: 2px 6px 2px 0px;
-    padding: 4px 14px;
+    padding: 5px 14px;
     border-radius: 6px;
-    font-weight: bold;
+    font-weight: 600;
     color: var(--text_muted);
     background-color: var(--grey5);
 }
 
 #guardBadge.guard-clear {
-    color: #0B2220;
-    background-color: var(--primary_lighter);
+    color: var(--primary_lighter);
+    background-color: #17302F;
 }
 
 #guardBadge.guard-waiting {
@@ -78,20 +135,119 @@ QDockWidget::title {
     background-color: var(--red3);
 }
 
+#guardHide {
+    margin: 0px;
+    font-weight: 600;
+    border-color: var(--grey3);
+}
+
+#guardHide:hover {
+    color: #FFFFFF;
+    background-color: var(--red3);
+    border-color: var(--red3);
+}
+
+/* Main controls */
 #streamButton {
-    font-weight: bold;
+    font-weight: 600;
+    color: #FFFFFF;
     background-color: var(--primary);
     border-color: var(--primary);
 }
 
 #streamButton:hover {
-    background-color: var(--primary_light);
-    border-color: var(--primary_light);
+    background-color: #23897F;
+    border-color: #23897F;
 }
 
-#streamButton:checked,
-#recordButton:checked {
+#streamButton:!hover:!pressed.state-active,
+#recordButton:!hover:!pressed.state-active {
     color: #FFFFFF;
     background-color: var(--red3);
     border-color: var(--red3);
+}
+
+#streamButton:hover:!pressed.state-active,
+#recordButton:hover:!pressed.state-active {
+    color: #FFFFFF;
+    background-color: var(--red4);
+    border-color: var(--red4);
+}
+
+/* Simulcast */
+#simulcastScroll,
+#simulcastScroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+
+#simulcastRow {
+    background-color: var(--grey5);
+    border-radius: 6px;
+}
+
+#simulcastName {
+    font-weight: 600;
+}
+
+#simulcastEmpty,
+#simulcastUpload,
+#simulcastHint {
+    color: var(--text_muted);
+}
+
+#simulcastUpload {
+    padding: 4px 10px;
+}
+
+#simulcastAdd {
+    margin: 6px 8px 8px 8px;
+}
+
+#simulcastRow .simulcast-off { color: var(--text_muted); }
+#simulcastRow .simulcast-live { color: var(--primary_lighter); }
+#simulcastRow .simulcast-wait { color: #ECB248; }
+.simulcast-failed { color: var(--red1); }
+
+#simulcastDot { border-radius: 4px; }
+#simulcastDot.simulcast-off { background-color: var(--grey2); }
+#simulcastDot.simulcast-live { background-color: var(--primary_lighter); }
+#simulcastDot.simulcast-wait { background-color: #ECB248; }
+#simulcastDot.simulcast-failed { background-color: var(--red2); }
+
+/* Dialogs */
+.button-primary {
+    font-weight: 600;
+    color: #FFFFFF;
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.button-primary:hover,
+.button-primary:focus {
+    background-color: #23897F;
+    border-color: var(--primary_lighter);
+}
+
+QListWidget::indicator {
+    width: var(--icon_base);
+    height: var(--icon_base);
+}
+
+QListWidget::indicator:unchecked { image: url(theme:Yami/checkbox_unchecked.svg); }
+QListWidget::indicator:checked { image: url(theme:Yami/checkbox_checked.svg); }
+
+/* Mixer: calmer meters, the warning zones keep the strong colours */
+VolumeMeter {
+    qproperty-backgroundNominalColor: #17302F;
+    qproperty-backgroundWarningColor: #3A2F14;
+    qproperty-backgroundErrorColor: #3E1A1D;
+    qproperty-foregroundNominalColor: #38C4B4;
+    qproperty-foregroundWarningColor: #ECB248;
+    qproperty-foregroundErrorColor: #F05454;
+}
+
+VolumeControl .mixer-category {
+    background: var(--grey5);
+    color: var(--text_muted);
 }

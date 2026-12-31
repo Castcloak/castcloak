@@ -452,6 +452,7 @@ private:
 	QList<QPointer<QDockWidget>> extraCustomDocks;
 
 	QPointer<OBSDock> controlsDock;
+	QPointer<OBSDock> simulcastDock;
 	QPointer<OBSDock> mixerDock;
 
 public:
@@ -496,7 +497,7 @@ private:
 
 	obs_hotkey_pair_id streamingHotkeys, recordingHotkeys, pauseHotkeys, replayBufHotkeys, vcamHotkeys,
 		togglePreviewHotkeys, contextBarHotkeys;
-	obs_hotkey_id forceStreamingStopHotkey, splitFileHotkey, addChapterHotkey, saveReplayBufferHotkey;
+	obs_hotkey_id forceStreamingStopHotkey, splitFileHotkey, addChapterHotkey, saveReplayBufferHotkey, hideNowHotkey;
 
 	void InitHotkeys();
 	void CreateHotkeys();
@@ -905,6 +906,8 @@ signals:
 private:
 	OBSProfileCache profiles{};
 
+	void OfferOBSImport();
+
 	void SetupNewProfile(const std::string &profileName, bool useWizard = false);
 	void SetupDuplicateProfile(const std::string &profileName);
 	void SetupRenameProfile(const std::string &profileName);
@@ -1122,6 +1125,8 @@ public slots:
 	void SaveProject();
 
 	bool CreateNewSceneCollection(const QString &name);
+
+	void ImportFromOBS();
 
 private slots:
 	void on_actionShowMissingFiles_triggered();

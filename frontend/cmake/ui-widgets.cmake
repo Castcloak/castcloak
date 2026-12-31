@@ -23,6 +23,7 @@ target_sources(
     widgets/OBSBasic_Docks.cpp
     widgets/OBSBasic_Dropfiles.cpp
     widgets/OBSBasic_Hotkeys.cpp
+    widgets/OBSBasic_ImportOBS.cpp
     widgets/OBSBasic_Icons.cpp
     widgets/OBSBasic_MainControls.cpp
     widgets/OBSBasic_OutputHandler.cpp

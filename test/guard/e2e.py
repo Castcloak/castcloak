@@ -85,7 +85,9 @@ if stream:  # local RTMP server behind a proxy that slows down and drops the con
     lua = lua[:lua.index('local plan')] + '''local plan = { {6, function() left = 2; print("E2E flash 2"); show(true) end}, {8, ack},
   {15, function() show(true) end}, {16, function() show(false) end}, {18, ack},
   {26, function() show(true) end}, {38, function() show(false) end}, {40, ack},
-  {48, function() obs.obs_frontend_streaming_stop() end} }
+  {43, function() local key = obs.obs_key_combination(); key.modifiers = 0; key.key = obs.obs_key_from_name("OBS_KEY_F9")
+    print("E2E hide now"); obs.obs_hotkey_inject_event(key, true); obs.obs_hotkey_inject_event(key, false) end}, {46, ack},
+  {51, function() obs.obs_frontend_streaming_stop() end} }
 function script_tick(s)
   if left then if left == 0 then show(false); left = nil else left = left - 1 end end
 end
@@ -122,13 +124,22 @@ FPSType=0
 FPSCommon={sys.argv[4] if len(sys.argv) > 4 else 30}
 ''')
 (cfg / 'global.ini').write_text('[General]\nFirstRun=true\n')
-(cfg / 'user.ini').write_text('[General]\nFirstRun=true\nConfirmOnExit=false\nEnableAutoUpdates=false\nLastVersion=553713664\n[Basic]\nProfile=guard\nProfileDir=guard\nSceneCollection=guard\nSceneCollectionFile=guard\nConfigOnNewProfile=false\n' + ('[BroadcastGuard]\nScene=Safe\n' if switch else ''))
+(cfg / 'user.ini').write_text('[General]\nFirstRun=true\nOBSImportOffered=true\nConfirmOnExit=false\nEnableAutoUpdates=false\nLastVersion=553713664\n[Basic]\nProfile=guard\nProfileDir=guard\nSceneCollection=guard\nSceneCollectionFile=guard\nConfigOnNewProfile=false\n' + ('[BroadcastGuard]\nScene=Safe\n' if switch else ''))
 if stream:
     import socket, threading
     svc = dict(type='rtmp_custom', settings=dict(server='rtmp://127.0.0.1:19360/live', key='local-test', use_auth=False))
     (cfg / 'basic/profiles/guard/service.json').write_text(json.dumps(svc))
     ini = cfg / 'basic/profiles/guard/basic.ini'
-    ini.write_text(ini.read_text().replace('[SimpleOutput]', 'Reconnect=true\nRetryDelay=2\nMaxRetries=25\n[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3]))
+    ini.write_text(ini.read_text().replace('[SimpleOutput]', 'Reconnect=true\nRetryDelay=2\nMaxRetries=25\n[SimpleOutput]\nVBitrate=4000\nABitrate=128\nStreamEncoder=' + sys.argv[3])
+        + '\n[Hotkeys]\nVeilcast.HideNow={"bindings":[{"key":"OBS_KEY_F9"}]}\n')
+    # simulcast: one more server that works, and one that does not exist
+    import base64, ctypes, ctypes.wintypes as wt
+    class Blob(ctypes.Structure): _fields_ = [('n', wt.DWORD), ('p', ctypes.POINTER(ctypes.c_char))]
+    key = b'local-test'; buf = ctypes.create_string_buffer(key, len(key)); sealed = Blob()
+    assert ctypes.windll.crypt32.CryptProtectData(ctypes.byref(Blob(len(key), buf)), None, None, None, None, 1, ctypes.byref(sealed))
+    sealed = base64.b64encode(ctypes.string_at(sealed.p, sealed.n)).decode()
+    extra = [dict(id=n, platform='custom', name=n, server=f'rtmp://127.0.0.1:{port}/live', protected_key=sealed, enabled=True) for n, port in (('second', 19351), ('absent', 19352))]
+    (cfg / 'basic/profiles/guard/simulcast.json').write_text(json.dumps(dict(targets=extra)))
     began, done, events = [None], threading.Event(), []
     since = lambda: time.time() - began[0] if began[0] else 0
     offline = lambda: 24 <= since() < 32
@@ -161,19 +172,19 @@ if stream:
             except OSError: c.close(); events.append(f'{since():.1f}s server not ready'); continue
             events.append(f'{since():.1f}s connected')
             threading.Thread(target=pump, args=(c, up, True), daemon=True).start(); threading.Thread(target=pump, args=(up, c, False), daemon=True).start()
-    servers = []
+    servers = [subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-listen', '1', '-i', 'rtmp://127.0.0.1:19351/live/local-test', '-c', 'copy', str(work / 'seg_second.flv')], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
     for t in (server, proxy): threading.Thread(target=t, daemon=True).start()
     time.sleep(1)
 p = subprocess.Popen([run/'bin/64bit/obs64.exe', '--portable', '--multi', '--disable-updater', '--only-bundled-plugins', '--disable-missing-files-check',
     '--profile', 'guard', '--collection', 'guard', '--startstreaming' if stream else '--startrecording'], cwd=run/'bin/64bit')
-time.sleep(25 if '--baseline' in sys.argv or switch else 59 if stream else 47 if '--flash' in sys.argv else 42)
+time.sleep(25 if '--baseline' in sys.argv or switch else 62 if stream else 47 if '--flash' in sys.argv else 42)
 subprocess.run(['taskkill', '/PID', str(p.pid)], capture_output=True)
 try: p.wait(8)
 except subprocess.TimeoutExpired: p.kill(); print('note: had to force close')
 if stream:
     done.set(); time.sleep(1); [f.kill() for f in servers if f.poll() is None]; time.sleep(.5); print('network:', ', '.join(events))
 log = max((cfg/'logs').glob('*.txt'), key=lambda f: f.stat().st_mtime)
-print('\n'.join(l for l in log.read_text(encoding='utf-8', errors='replace').splitlines() if 'E2E' in l or '[guard]' in l or 'lagged' in l or 'skipped' in l or 'dropped' in l or 'econnect' in l or 'lua' in l.lower()))
+print('\n'.join(l for l in log.read_text(encoding='utf-8', errors='replace').splitlines() if 'E2E' in l or '[guard]' in l or 'lagged' in l or 'skipped' in l or 'dropped' in l or 'econnect' in l or 'simulcast' in l or 'lua' in l.lower()))
 recs = sorted(work.glob('seg*.flv')) if stream else [f for f in work.glob('*.mkv') if f.name not in ('sync.mkv', 'motion.mkv')]
 for rec in recs:
     if rec.stat().st_size < 10000: continue

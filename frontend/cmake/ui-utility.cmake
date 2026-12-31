@@ -58,6 +58,8 @@ target_sources(
     utility/ScreenshotObj.hpp
     utility/SettingsEventFilter.hpp
     utility/SimpleOutput.cpp
+    utility/Simulcast.cpp
+    utility/Simulcast.hpp
     utility/SimpleOutput.hpp
     utility/StartMultiTrackVideoStreamingGuard.hpp
     utility/SurfaceEventFilter.hpp

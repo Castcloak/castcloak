@@ -20,6 +20,7 @@
 #include "OBSBasic.hpp"
 
 #include <components/BroadcastGuardBadge.hpp>
+#include <docks/SimulcastDock.hpp>
 #include <utility/BroadcastGuardNotifier.hpp>
 #include "ui-config.h"
 
@@ -183,6 +184,11 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	/* Parenting is done there so controls will be deleted alongside controlsDock */
 	controlsDock->setWidget(controls);
 
+	simulcastDock = new OBSDock(this);
+	simulcastDock->setObjectName(QStringLiteral("simulcastDock"));
+	simulcastDock->setWindowTitle(QTStr("Simulcast.Title"));
+	simulcastDock->setWidget(new SimulcastDock(simulcastDock));
+
 	connect(controls, &OBSBasicControls::StreamButtonClicked, this, &OBSBasic::StreamActionTriggered);
 
 	connect(controls, &OBSBasicControls::StartStreamMenuActionClicked, this, &OBSBasic::StartStreaming);
@@ -247,6 +253,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	splitDockWidget(ui->scenesDock, ui->sourcesDock, Qt::Vertical);
 	int sideDockWidth = std::min(width() * 30 / 100, 320);
 	resizeDocks({ui->scenesDock, ui->sourcesDock}, {sideDockWidth, sideDockWidth}, Qt::Horizontal);
+	addDockWidget(Qt::BottomDockWidgetArea, simulcastDock);
 	addDockWidget(Qt::BottomDockWidgetArea, controlsDock);
 
 	startingDockLayout = saveState();
@@ -419,6 +426,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	SETUP_DOCK(ui->sourcesDock);
 	SETUP_DOCK(ui->mixerDock);
 	SETUP_DOCK(ui->transitionsDock);
+	SETUP_DOCK(simulcastDock);
 	SETUP_DOCK(controlsDock);
 	SETUP_DOCK(statsDock);
 #undef SETUP_DOCK
@@ -878,6 +886,10 @@ void OBSBasic::OBSInit()
 {
 	ProfileScope("OBSBasic::OBSInit");
 
+	auto importAction = new QAction(QTStr("ImportOBS.Menu"), this);
+	connect(importAction, &QAction::triggered, this, &OBSBasic::ImportFromOBS);
+	ui->menu_File->insertAction(ui->action_Settings, importAction);
+
 	new BroadcastGuardNotifier(this);
 	ui->menubar->setCornerWidget(new BroadcastGuardBadge(ui->menubar), Qt::TopRightCorner);
 	/* These talk to servers of the OBS Project, which does not support this app. */
@@ -1262,6 +1274,8 @@ void OBSBasic::OBSInit()
 void OBSBasic::OnFirstLoad()
 {
 	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
+	if (!safe_mode && !outputHandler->Active())
+		QTimer::singleShot(500, this, &OBSBasic::OfferOBSImport);
 
 #ifdef WHATSNEW_ENABLED
 	/* Attempt to load init screen if available */
@@ -1994,21 +2008,12 @@ void OBSBasic::UpdateTitleBar()
 	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
 	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
 
-	name << "Veilcast ";
-	if (previewProgramMode) {
-		name << "Studio ";
-	}
-
-	name << App()->GetVersionString(false);
+	/* The version is in the about dialog. */
+	name << "Veilcast";
 	if (safe_mode) {
 		name << " (" << Str("TitleBar.SafeMode") << ")";
 	}
-	if (App()->IsPortableMode()) {
-		name << " - " << Str("TitleBar.PortableMode");
-	}
-
-	name << " - " << Str("TitleBar.Profile") << ": " << profile;
-	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
+	name << "  |  " << profile << "  /  " << sceneCollection;
 
 	setWindowTitle(QT_UTF8(name.str().c_str()));
 }
